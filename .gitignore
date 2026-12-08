@@ -221,3 +221,15 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Claude Code — réglages et état locaux ignorés (settings.local.json…) ; le
+# harness du projet est versionné (les sessions cloud le reçoivent avec le
+# clone) : skills, hooks, settings.json et la mémoire consolidée (memory/).
+.claude/*
+!.claude/skills/
+!.claude/hooks/
+!.claude/memory/
+!.claude/settings.json
+
+# Secrets Kubernetes et identifiants France Travail : jamais commités (dépôt public).
+k8s/**/secrets.env
