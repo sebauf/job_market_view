@@ -1,0 +1,131 @@
+"""Client de l'API Offres d'emploi v2 de France Travail.
+
+Seul module qui parle HTTP à l'API : le reste du pipeline reçoit un
+`FranceTravailClient` (ou un double de test) et ne voit que des dictionnaires
+d'offres et des totaux.
+"""
+import logging
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+
+import requests
+
+from src.config import FranceTravailCredentials
+from src.france_travail.auth import TokenProvider
+from src.france_travail.content_range import parse_total
+from src.france_travail.errors import ApiUnavailableError
+from src.france_travail.rate_limiter import RateLimiter
+
+log = logging.getLogger(__name__)
+
+API_BASE_URL = "https://api.francetravail.io/partenaire/offresdemploi/v2"
+
+# Pagination imposée par l'API : 150 offres par appel, index de début ≤ 1 000
+# et de fin ≤ 1 149. Une recherche ne rend donc jamais plus de 1 150 offres,
+# quel que soit son total : au-delà, il faut redécouper (cf. collect/slicing).
+PAGE_SIZE = 150
+MAX_LAST_INDEX = 1149
+MAX_RESULTS_PER_QUERY = MAX_LAST_INDEX + 1
+
+# 10 appels/s annoncés ; 8 laisse une marge pour l'horloge du serveur et les
+# autres clients de la même application.
+MAX_CALLS_PER_SECOND = 8
+REQUEST_TIMEOUT_SECONDS = 60
+MAX_ATTEMPTS = 5
+# Attente avant reprise sans `Retry-After` : 2, 4, 8, 16 s.
+BACKOFF_BASE_SECONDS = 2
+RETRYABLE_STATUSES = frozenset({429, 500, 502, 503, 504})
+
+
+@dataclass(frozen=True)
+class SearchPage:
+    """Une page de résultats et le total des offres qui répondent aux filtres."""
+
+    offers: list[dict]
+    total: int
+
+
+class FranceTravailClient:
+    def __init__(
+        self,
+        session: requests.Session,
+        tokens: TokenProvider,
+        rate_limiter: RateLimiter,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
+        self._session = session
+        self._tokens = tokens
+        self._rate_limiter = rate_limiter
+        self._sleep = sleep
+        self.calls = 0
+
+    def search(self, filters: dict[str, str], first: int, last: int) -> SearchPage:
+        """Offres d'index `first` à `last` (inclus) parmi celles qui répondent aux filtres."""
+        params = {**filters, "range": f"{first}-{last}"}
+        response = self._get("/offres/search", params)
+        if response.status_code == 204:
+            return SearchPage(offers=[], total=0)
+        offers = response.json().get("resultats", [])
+        total = parse_total(response.headers.get("Content-Range"))
+        return SearchPage(offers=offers, total=total if total is not None else len(offers))
+
+    def count(self, filters: dict[str, str]) -> int:
+        """Total des offres qui répondent aux filtres, au prix d'un appel."""
+        return self.search(filters, 0, 0).total
+
+    def departements(self) -> list[str]:
+        """Codes des départements du référentiel (métropole et outre-mer)."""
+        response = self._get("/referentiel/departements", {})
+        return [entry["code"] for entry in response.json()]
+
+    def _get(self, path: str, params: dict[str, str]) -> requests.Response:
+        last_problem = "aucune réponse"
+        for attempt in range(1, MAX_ATTEMPTS + 1):
+            try:
+                response = self._send(path, params)
+            except (requests.ConnectionError, requests.Timeout) as error:
+                last_problem = type(error).__name__
+                self._sleep(float(BACKOFF_BASE_SECONDS ** attempt))
+                continue
+            last_problem = f"HTTP {response.status_code}"
+            if response.status_code == 401:
+                # Jeton expiré plus tôt que prévu ou révoqué : on en redemande un.
+                self._tokens.invalidate()
+                continue
+            if response.status_code in RETRYABLE_STATUSES:
+                delay = _retry_delay_seconds(response, attempt)
+                log.warning("%s sur %s, nouvel essai dans %.0f s", last_problem, path, delay)
+                self._sleep(delay)
+                continue
+            response.raise_for_status()
+            return response
+        raise ApiUnavailableError(f"{path} : échec après {MAX_ATTEMPTS} tentatives ({last_problem})")
+
+    def _send(self, path: str, params: dict[str, str]) -> requests.Response:
+        self._rate_limiter.wait()
+        self.calls += 1
+        return self._session.get(
+            API_BASE_URL + path,
+            params=params,
+            headers={"Authorization": f"Bearer {self._tokens.token()}", "Accept": "application/json"},
+            timeout=REQUEST_TIMEOUT_SECONDS,
+        )
+
+
+def _retry_delay_seconds(response: requests.Response, attempt: int) -> float:
+    """`Retry-After` s'il est donné en secondes, sinon une attente exponentielle."""
+    retry_after = response.headers.get("Retry-After", "")
+    if retry_after.isdigit():
+        return float(retry_after)
+    return float(BACKOFF_BASE_SECONDS ** attempt)
+
+
+def build_client(credentials: FranceTravailCredentials) -> FranceTravailClient:
+    """Le client de production, assemblé à un seul endroit."""
+    session = requests.Session()
+    return FranceTravailClient(
+        session=session,
+        tokens=TokenProvider(session, credentials),
+        rate_limiter=RateLimiter(MAX_CALLS_PER_SECOND),
+    )
