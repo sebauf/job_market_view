@@ -1,0 +1,87 @@
+name: Image Docker (réutilisable)
+
+# Workflow « appelé » (`workflow_call`) : il ne se déclenche jamais seul. Les
+# workflows de composant (pipeline, backend, frontend) l'appellent après leurs
+# tests, pour ne garder qu'une seule copie de la construction d'image au lieu
+# de trois blocs identiques à tenir synchronisés.
+#
+# - pull request : l'image est **construite sans être publiée**. Un Dockerfile
+#   cassé (fichier oublié par `.dockerignore`, étape `npm run build` qui
+#   échoue, sortie `standalone` de Next.js absente…) se voit avant le merge,
+#   et non après, quand la publication sur main échouerait.
+# - push sur main, tag `v*.*.*` ou lancement manuel : construite **et
+#   publiée** sur GHCR.
+on:
+  workflow_call:
+    inputs:
+      component:
+        description: "Dossier du composant à la racine du dépôt, et suffixe du nom de l'image."
+        required: true
+        type: string
+
+env:
+  REGISTRY: ghcr.io
+  # ghcr.io/<owner>/job_market_view-<composant>. metadata-action met le nom en
+  # minuscules, comme GHCR l'exige.
+  IMAGE_NAME: ${{ github.repository }}-${{ inputs.component }}
+
+jobs:
+  image:
+    name: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # `packages: write` doit aussi être accordé par le job appelant : un
+    # workflow appelé ne peut jamais obtenir plus de droits que son appelant.
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Pas de connexion sur une PR : rien n'est poussé, et une PR venue d'un
+      # fork (dépôt public) n'a de toute façon pas de jeton en écriture.
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Tags produits :
+      # - `main`           : tag mobile, celui que k8s et le DAG tirent
+      #                      (`imagePullPolicy: Always`) ;
+      # - `sha-<7 car.>`   : tag immuable de chaque commit, pour savoir quel
+      #                      code tourne et revenir en arrière
+      #                      (`kubectl set image … :sha-abc1234`) ;
+      # - `1.2.3`, `1.2`   : sur un tag git `v1.2.3` ;
+      # - `pr-<n>`         : sur une PR, nom seulement — l'image n'est pas poussée.
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=sha
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Cache des couches dans le cache GitHub Actions, rangé par composant
+      # (`scope`) : sans scope, les trois images écriraient la même entrée et
+      # s'évinceraient l'une l'autre à chaque build.
+      - name: Build (and push)
+        uses: docker/build-push-action@v6
+        with:
+          context: ./${{ inputs.component }}
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ inputs.component }}
+          cache-to: type=gha,mode=max,scope=${{ inputs.component }}

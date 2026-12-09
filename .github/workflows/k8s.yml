@@ -1,0 +1,58 @@
+name: Check k8s manifests
+
+# Les manifestes sont appliqués à la main (`kubectl apply -k k8s/base`) : sans
+# ce contrôle, une faute de clé ou d'indentation ne se découvre qu'au moment du
+# déploiement, sur le cluster. Ici, on rend la Kustomization comme kubectl le
+# ferait, puis on valide chaque objet contre le schéma de l'API Kubernetes.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'k8s/**'
+      - '.github/workflows/k8s.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'k8s/**'
+      - '.github/workflows/k8s.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  KUBECONFORM_VERSION: 'v0.6.7'
+
+jobs:
+  validate:
+    name: k8s — manifestes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Le secretGenerator lit k8s/base/secrets.env, jamais commité. Le modèle
+      # sans valeurs suffit à rendre la Kustomization : le Secret produit ne
+      # contient que des champs vides et ne quitte pas le runner.
+      - name: Placeholder secrets.env
+        run: cp k8s/base/secrets.env.example k8s/base/secrets.env
+
+      # kubectl est préinstallé sur les runners ubuntu-latest ; `kustomize`
+      # y est intégré (c'est lui qu'utilise `kubectl apply -k`).
+      - name: Render
+        run: kubectl kustomize k8s/base > rendered.yaml
+
+      - name: Install kubeconform
+        run: |
+          curl -sSfL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | tar -xz -C /usr/local/bin kubeconform
+
+      # -strict : refuse aussi les clés inconnues (une faute de frappe dans
+      # `readinessProbe` passerait sinon sans bruit, la sonde serait ignorée).
+      - name: Validate
+        run: kubeconform -strict -summary rendered.yaml

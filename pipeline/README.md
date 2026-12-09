@@ -60,7 +60,9 @@ fonctions pures :
 ## Déploiement (cluster d'item_scrapper)
 
 - Image `ghcr.io/<owner>/job_market_view-pipeline:main`, publiée par
-  `.github/workflows/pipeline.yml` à chaque push sur `main`.
+  `.github/workflows/pipeline.yml` à chaque push sur `main` (plus un tag
+  immuable `sha-<7 caractères>` par commit, pour revenir en arrière en
+  posant `JOB_MARKET_PIPELINE_IMAGE`).
 - Secret `job-market-secrets` dans le namespace `price-tracker` :
   `k8s/base/secrets.env.example` → `secrets.env`, puis `kubectl apply -k k8s/base`.
 - DAG `airflow/dags/job_market_dag.py` (balayage → normalisation, balayage →

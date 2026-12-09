@@ -1,0 +1,11 @@
+# Le Dockerfile ne copie que requirements.txt et src/, mais tout le dossier est
+# envoyé au démon Docker comme contexte de build : on en écarte l'environnement
+# virtuel (lourd), les caches et surtout `.env` (identifiants France Travail,
+# URI Mongo), qui ne doit jamais quitter le poste.
+.env
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+tests
+README.md

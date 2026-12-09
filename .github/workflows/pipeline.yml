@@ -1,7 +1,11 @@
 name: Build & Publish pipeline
 
-# Sur pull request : les tests seuls, pour savoir avant de merger.
-# Sur push main / tag : tests puis publication de l'image.
+# - pull request : tests, puis construction de l'image **sans publication**
+#   (un Dockerfile cassé se voit avant le merge) ;
+# - push sur main, tag `v*.*.*` : tests, puis construction et publication sur
+#   GHCR (`ghcr.io/<owner>/job_market_view-pipeline`) ;
+# - lancement manuel (onglet Actions → « Run workflow ») : republier l'image
+#   d'une branche sans pousser de commit, p. ex. après la purge d'un package.
 on:
   push:
     branches: [main]
@@ -9,20 +13,31 @@ on:
     paths:
       - 'pipeline/**'
       - '.github/workflows/pipeline.yml'
+      - '.github/workflows/docker-image.yml'
   pull_request:
     branches: [main]
     paths:
       - 'pipeline/**'
       - '.github/workflows/pipeline.yml'
+      - '.github/workflows/docker-image.yml'
+  workflow_dispatch:
 
-env:
-  REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}-pipeline
+# Un nouveau push sur une PR rend caduc le run précédent : on l'annule pour
+# ne pas attendre deux runs. Sur main, jamais : un run annulé en pleine
+# publication laisserait le tag `main` sur l'avant-dernier commit.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Droits minimaux par défaut ; seul le job de l'image écrit dans GHCR.
+permissions:
+  contents: read
 
 jobs:
   test:
     name: Pipeline — tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -47,50 +62,15 @@ jobs:
         working-directory: ./pipeline
         run: python -m pytest
 
-  build-and-push:
+  image:
     # Le balayage décide quelles offres sont fermées : publier une image dont
     # les tests n'ont pas tourné, c'est risquer de fausser l'historique dès la
     # nuit suivante.
     needs: test
-    # Une PR ne publie rien : son image porterait un tag de branche éphémère que
-    # personne ne déploie, et elle graverait dans GHCR du code pas encore relu.
-    if: github.event_name == 'push'
-    name: Pipeline — build & push
-    runs-on: ubuntu-latest
+    name: Pipeline — image
     permissions:
       contents: read
       packages: write
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Log in to GHCR
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract metadata
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          tags: |
-            type=ref,event=branch
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Build and push
-        uses: docker/build-push-action@v6
-        with:
-          context: ./pipeline
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+    uses: ./.github/workflows/docker-image.yml
+    with:
+      component: pipeline
