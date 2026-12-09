@@ -1,20 +1,23 @@
 # Pipeline — Python 3, pymongo, requests (collecte, raffinage, agrégats)
 
-Le pipeline n'existe pas encore : cette référence fixe les conventions à suivre
-dès le premier fichier. Elles reprennent celles du pipeline de item_scrapper,
-qui ont fait leurs preuves (tests sans base ni réseau, agrégations vérifiées en
-CI). Mettre ce fichier à jour quand l'organisation réelle est posée.
+Les conventions reprennent celles du pipeline de item_scrapper, qui ont fait
+leurs preuves (tests sans base ni réseau, agrégations vérifiées en CI). La
+collecte existe ; raffinage et agrégats sont à venir : mettre ce fichier à
+jour avec eux.
 
-## Organisation visée
+## Organisation
 
 ```
 src/config.py                DB_NAME, mongodb_uri(), identifiants France Travail (lus à l'appel, pas à l'import)
 src/database.py              open_database() — seul endroit qui ouvre une connexion
 src/clock.py                 horloge par défaut — seul endroit qui lit l'heure système
 src/france_travail/          client de l'API : jeton OAuth2, limiteur de débit, pagination, référentiels
-src/collect/                 balayage complet : découpage en tranches, écriture de offers_raw / offers
-src/refine/                  salaires, ROME, géographie, doublons, fermetures et durées de vie
-src/aggregate/               stock_daily et agrégats mensuels lus par le backend
+src/collect/                 balayage complet : découpage en tranches (slicing), parcours (scan),
+                             écriture (store), fermeture des offres disparues (close_offers),
+                             point d'entrée (full_scan)
+src/maintenance/             purge_raw — seule suppression de données
+src/refine/                  (à venir) salaires, ROME, géographie, doublons, durées de vie
+src/aggregate/               (à venir) stock_daily et agrégats mensuels lus par le backend
 ```
 
 Chaque module exécutable a son `if __name__ == "__main__":` et se lance par
@@ -49,7 +52,7 @@ appel. Ce sont ces commandes que lancent les tâches Airflow.
   balayage dont une tranche a échoué ne doit fermer aucune offre : sinon une
   panne réseau se lit comme une vague de recrutements pourvus.
 - **Erreurs** : une exception nommée pour un refus prévu
-  (`SliceTooLargeError`, `TokenRefusedError`), qui ne touche à rien avant
+  (`TokenRefusedError`, `ApiUnavailableError`), qui ne touche à rien avant
   d'être levée. Un `except Exception` large n'est admis qu'à une frontière où
   l'échec ne doit pas tout arrêter, **avec journalisation et la raison sur la
   ligne** : `except Exception as error:  # noqa: BLE001 — une tranche ratée ne doit pas arrêter le balayage`.
