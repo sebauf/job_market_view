@@ -109,7 +109,7 @@ Aucun secret de dépôt : la publication utilise le `GITHUB_TOKEN` du run.
 `airflow/Dockerfile` : busybox + `airflow/dags/` sous `/dags/job_market/`, plus
 `pipeline_image.txt` = image du pipeline **par digest**, construite au même
 run. Le scheduler d'item_scrapper la lance en init container, fixée par son
-digest (overlay prod d'item_scrapper), et recopie `/dags/job_market/` dans
+digest (composant `k8s/components/job-market-dags` d'item_scrapper, digest demandé par son `k8s/install.sh`), et recopie `/dags/job_market/` dans
 `/opt/airflow/dags/job_market/`. Mettre en production = changer ce digest
 (affiché dans le résumé du run « DAG — image ») ; revenir en arrière = remettre
 l'ancien : DAG et code du pipeline bougent ensemble. Règles de cohabitation,

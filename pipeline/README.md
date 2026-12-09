@@ -69,7 +69,7 @@ fonctions pures :
   (item_scrapper) la lance en init container, fixée par son digest, et
   recopie le DAG dans `/opt/airflow/dags/job_market/`. Pour déployer : relever
   le digest dans le résumé du run « DAG — image » (ou sur la page du package
-  GHCR), le reporter dans l'overlay prod d'item_scrapper, `kubectl apply -k`.
+  GHCR), et le donner à `k8s/install.sh` d'item_scrapper (question « Digest de l'image de DAG job_market_view »).
   Le scheduler redémarre et charge la nouvelle version ; remettre l'ancien
   digest revient en arrière (DAG et pipeline ensemble).
 - Pool Airflow `job_market` (2 créneaux : la normalisation et la purge
