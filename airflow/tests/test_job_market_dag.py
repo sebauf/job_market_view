@@ -1,0 +1,53 @@
+"""Le DAG se charge dans l'Airflow d'item_scrapper, avec le bon enchaînement.
+
+Ce DAG n'a pas d'image à lui : il est recopié dans l'image Airflow
+d'item_scrapper. Une erreur d'import (provider manquant, paramètre renommé
+d'une version d'Airflow à l'autre) ne se verrait donc qu'une fois l'image
+republiée là-bas, par un DAG absent de l'interface. Ces tests chargent le
+fichier comme le ferait le scheduler, avec la même version d'Airflow
+(cf. `.github/workflows/airflow.yml`).
+"""
+from pathlib import Path
+
+import pytest
+from airflow.models import DagBag
+
+DAGS_FOLDER = Path(__file__).resolve().parents[1] / "dags"
+DAG_ID = "job_market_full_scan"
+
+
+@pytest.fixture(scope="module")
+def dag_bag() -> DagBag:
+    return DagBag(dag_folder=str(DAGS_FOLDER), include_examples=False)
+
+
+def test_le_dossier_se_charge_sans_erreur_d_import(dag_bag):
+    assert dag_bag.import_errors == {}
+
+
+# `dag_bag.dags` plutôt que `get_dag()` : ce dernier interroge la base de
+# métadonnées d'Airflow, que la CI n'a pas besoin d'initialiser.
+def test_le_dag_quotidien_est_declare(dag_bag):
+    dag = dag_bag.dags.get(DAG_ID)
+    assert dag is not None
+    assert dag.max_active_runs == 1
+    assert dag.catchup is False
+
+
+def test_normalisation_et_purge_suivent_le_balayage(dag_bag):
+    dag = dag_bag.dags.get(DAG_ID)
+    assert set(dag.task_ids) == {"full_scan", "normalize", "purge_raw"}
+    assert dag.get_task("full_scan").downstream_task_ids == {"normalize", "purge_raw"}
+
+
+def test_la_normalisation_tourne_meme_si_le_balayage_echoue(dag_bag):
+    normalize = dag_bag.dags.get(DAG_ID).get_task("normalize")
+    assert normalize.trigger_rule == "all_done"
+
+
+def test_chaque_tache_lance_un_module_du_pipeline(dag_bag):
+    pipeline_modules = Path(__file__).resolve().parents[2] / "pipeline"
+    for task in dag_bag.dags.get(DAG_ID).tasks:
+        module = task.cmds[-1]
+        module_path = pipeline_modules / (module.replace(".", "/") + ".py")
+        assert module_path.is_file(), f"{task.task_id} lance {module}, introuvable dans pipeline/"

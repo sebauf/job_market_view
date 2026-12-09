@@ -90,6 +90,25 @@ Détail du balayage, de la fermeture des offres et du déploiement :
 `pipeline/README.md`. DAG Airflow : `airflow/dags/job_market_dag.py`, à copier
 dans l'image Airflow d'item_scrapper.
 
+### CI (GitHub Actions, `.github/workflows/`)
+
+| Workflow | Déclenché par | Fait |
+|---|---|---|
+| `pipeline.yml`, `backend.yml`, `frontend.yml` | PR, push `main`, tag `v*.*.*`, manuel | tests (+ typecheck Node), puis image via `docker-image.yml` |
+| `docker-image.yml` | appelé seulement (`workflow_call`) | PR : build sans push ; sinon build + push GHCR, tags `main`, `sha-<7>`, semver |
+| `airflow.yml` | `airflow/**`, `pipeline/src/**` | charge le DAG avec Airflow 2.10.4 (version de l'image d'item_scrapper) |
+| `k8s.yml` | `k8s/**` | `kubectl kustomize` + `kubeconform -strict` |
+
+Images : `ghcr.io/<owner>/job_market_view-{pipeline,backend,frontend}`. Le
+DAG n'a pas d'image : il voyage dans celle d'Airflow d'item_scrapper. Aucun
+secret de dépôt : la publication utilise le `GITHUB_TOKEN` du run.
+
+```bash
+cd airflow && pip install -r requirements-ci.txt \
+  --constraint https://raw.githubusercontent.com/apache/airflow/constraints-2.10.4/constraints-3.12.txt
+python -m pytest                           # Python 3.12 : Airflow 2.10 refuse 3.13
+```
+
 ## Contraintes de l'API France Travail
 
 - Jeton : POST `https://entreprise.francetravail.fr/connexion/oauth2/access_token?realm=/partenaire`,
