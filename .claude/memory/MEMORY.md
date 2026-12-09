@@ -10,6 +10,10 @@ ses adresses ou une personne. Aucune session consolidée pour l'instant
 - L'API Offres d'emploi plafonne une recherche à 1 150 résultats (index de
   début ≤ 1 000, de fin ≤ 1 149, 150 par page) : toute collecte exhaustive
   découpe en tranches et vérifie le total de l'en-tête `Content-Range`.
+- `$median` (agrégats du backend) exige MongoDB ≥ 7.0. Les tests du backend
+  n'exécutent pas les agrégations (pas de mongod en CI) : les briques sont
+  testées comme données (`market.stages.spec.ts`), à vérifier contre une
+  vraie base après tout changement de pipeline d'agrégation.
 - L'API ne garde aucun historique : une offre pourvue disparaît. Les tendances
   n'existent que si le dépôt photographie le stock lui-même, chaque jour.
 
@@ -18,6 +22,16 @@ ses adresses ou une personne. Aucune session consolidée pour l'instant
 - Pile reprise de item_scrapper (Airflow + KubernetesPodOperator, MongoDB,
   NestJS, Next.js) pour réutiliser le cluster et ses conventions.
 - Périmètre : France entière, tous métiers ROME.
+- Appli mobile = **PWA** Next.js (pas de store, pas de Capacitor), comme
+  item_scrapper : une seule base de code, même session Google, installable
+  sur Android et iOS. Une PWA ne s'installe qu'en HTTPS.
+- Agrégats du marché calculés **à la demande** par le backend sur `offers`
+  (+ cache mémoire 10 min) plutôt que précalculés par le pipeline : premier
+  jet. À basculer vers des collections d'agrégats écrites par le pipeline si
+  les temps de réponse le demandent (seul `MongoMarketReadModel` change).
+- Les index du backend sont créés sans bloquer le démarrage (différence
+  voulue avec item_scrapper) : l'index texte sur tout le stock dépasserait le
+  délai de la sonde de vivacité.
 
 ## Procédure de reprise (dreaming incrémental)
 1. `list_sessions` (mine) : sessions closes de ce dépôt depuis la dernière consolidation, hors

@@ -6,6 +6,17 @@ kind: Kustomization
 # `mongodb` y est joignable par son nom court.
 namespace: price-tracker
 
+resources:
+  - backend.yaml
+  - frontend.yaml
+
+# Propriétaire GHCR des images (en minuscules), à remplacer une fois ici.
+images:
+  - name: ghcr.io/REPLACE_GITHUB_OWNER/job_market_view-backend
+    newName: ghcr.io/REPLACE_GITHUB_OWNER/job_market_view-backend
+  - name: ghcr.io/REPLACE_GITHUB_OWNER/job_market_view-frontend
+    newName: ghcr.io/REPLACE_GITHUB_OWNER/job_market_view-frontend
+
 secretGenerator:
   # secrets.env n'est jamais commité — copier secrets.env.example -> secrets.env.
   - name: job-market-secrets

@@ -1,0 +1,149 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { Collection, Db, Document } from 'mongodb';
+import { TtlCache } from 'src/shared/infrastructure/cache/ttl-cache';
+import { CLOCK, Clock } from 'src/shared/infrastructure/clock/clock';
+import { MONGO_DB } from 'src/shared/infrastructure/mongo/mongo.tokens';
+import {
+  JobStats,
+  MarketReadModel,
+  MonthStats,
+  OpenStockStats,
+  RegionStats,
+  ScanDates,
+} from '../application/ports/market.read-model';
+import { MarketScope } from '../domain/market-scope';
+import {
+  monthlySalariesPipeline,
+  openStockPipeline,
+  regionsPipeline,
+  salarySampleOf,
+  scopeMatch,
+  topJobsPipeline,
+} from './market.stages';
+
+/**
+ * Durée de vie des agrégats en mémoire : 10 minutes. Les données ne changent
+ * qu'une fois par nuit ; ce délai borne seulement le retard d'affichage après
+ * la fin du DAG, sans recalculer le stock entier à chaque écran.
+ */
+export const MARKET_CACHE_TTL_MS = 10 * 60 * 1000;
+
+/** `kind` des balayages complets dans `ingestion_runs` (cf. pipeline/src/collect/close_offers.py). */
+const FULL_SCAN = 'full_scan';
+
+/**
+ * Agrégats calculés à la demande sur `offers`, puis gardés en cache.
+ *
+ * Choix assumé pour un premier jet : le plan cible (CLAUDE.md) fait calculer
+ * les agrégats par le pipeline, une fois par nuit, et le backend ne ferait que
+ * les lire. Si les temps de réponse deviennent gênants, c'est cette classe
+ * qu'on remplacera — le port `MarketReadModel` ne changera pas.
+ */
+@Injectable()
+export class MongoMarketReadModel extends MarketReadModel {
+  private readonly offers: Collection;
+  private readonly runs: Collection;
+  private readonly cache: TtlCache;
+
+  constructor(@Inject(MONGO_DB) db: Db, @Inject(CLOCK) clock: Clock) {
+    super();
+    this.offers = db.collection('offers');
+    this.runs = db.collection('ingestion_runs');
+    this.cache = new TtlCache(MARKET_CACHE_TTL_MS, clock);
+  }
+
+  scanDates(): Promise<ScanDates> {
+    return this.cache.get('scanDates', async () => {
+      const [first, latest] = await Promise.all([
+        this.runs.findOne({ kind: FULL_SCAN }, { sort: { startedAt: 1 }, projection: { startedAt: 1 } }),
+        this.runs.findOne(
+          { kind: FULL_SCAN, complete: true },
+          { sort: { startedAt: -1 }, projection: { startedAt: 1 } },
+        ),
+      ]);
+      return { first: dateOf(first?.startedAt), latestComplete: dateOf(latest?.startedAt) };
+    });
+  }
+
+  openStock(scope: MarketScope): Promise<OpenStockStats> {
+    return this.cache.get(`openStock:${scope.key}`, async () => {
+      const [result] = await this.offers.aggregate(openStockPipeline(scope)).toArray();
+      const totals: Document | undefined = result?.totals?.[0];
+      return {
+        openOffers: totals?.openOffers ?? 0,
+        salary: totals ? salarySampleOf(totals) : { median: null, sampleSize: 0 },
+        contracts: (result?.contracts ?? []).map((row: Document) => ({
+          category: String(row._id),
+          count: row.count as number,
+        })),
+      };
+    });
+  }
+
+  countPublishedSince(scope: MarketScope, since: Date): Promise<number> {
+    return this.cache.get(`published:${scope.key}:${dayOf(since)}`, () =>
+      this.offers.countDocuments({ ...scopeMatch(scope), 'payload.dateCreation': { $gte: since.toISOString() } }),
+    );
+  }
+
+  countClosedSince(scope: MarketScope, since: Date): Promise<number> {
+    return this.cache.get(`closed:${scope.key}:${dayOf(since)}`, () =>
+      this.offers.countDocuments({ ...scopeMatch(scope), status: 'closed', closedAt: { $gte: since } }),
+    );
+  }
+
+  topJobs(scope: MarketScope, since: Date, limit: number): Promise<JobStats[]> {
+    return this.cache.get(`topJobs:${scope.key}:${dayOf(since)}:${limit}`, async () => {
+      const rows = await this.offers.aggregate(topJobsPipeline(scope, since, limit)).toArray();
+      return rows.map((row) => ({
+        romeCode: String(row._id),
+        romeLabel: typeof row.romeLabel === 'string' ? row.romeLabel : null,
+        openOffers: row.openOffers as number,
+        newOffers: row.newOffers as number,
+        salary: salarySampleOf(row),
+      }));
+    });
+  }
+
+  monthlySalaries(scope: MarketScope, fromMonth: string): Promise<MonthStats[]> {
+    return this.cache.get(`months:${scope.key}:${fromMonth}`, async () => {
+      const rows = await this.offers.aggregate(monthlySalariesPipeline(scope, fromMonth)).toArray();
+      return rows.map((row) => ({ month: String(row._id), offers: row.offers as number, salary: salarySampleOf(row) }));
+    });
+  }
+
+  regions(scope: MarketScope): Promise<RegionStats[]> {
+    return this.cache.get(`regions:${scope.key}`, async () => {
+      const rows = await this.offers.aggregate(regionsPipeline(scope)).toArray();
+      return rows.map((row) => ({
+        regionCode: typeof row._id === 'string' ? row._id : null,
+        regionName: typeof row.regionName === 'string' ? row.regionName : null,
+        openOffers: row.openOffers as number,
+        salary: salarySampleOf(row),
+      }));
+    });
+  }
+
+  romeLabel(romeCode: string): Promise<string | null> {
+    return this.cache.get(`romeLabel:${romeCode}`, async () => {
+      const offer = await this.offers.findOne(
+        { 'payload.romeCode': romeCode, 'payload.romeLibelle': { $type: 'string' } },
+        { projection: { 'payload.romeLibelle': 1 } },
+      );
+      return (offer?.payload?.romeLibelle as string | undefined) ?? null;
+    });
+  }
+}
+
+function dateOf(value: unknown): Date | null {
+  return value instanceof Date ? value : null;
+}
+
+/**
+ * La fenêtre « depuis » glisse à chaque milliseconde : la clé de cache n'en
+ * garde que le jour, sinon aucun appel ne retrouverait le précédent. Les
+ * comptes peuvent donc dater de 10 minutes au plus (`MARKET_CACHE_TTL_MS`).
+ */
+function dayOf(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}

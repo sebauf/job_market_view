@@ -1,0 +1,62 @@
+import { MarketScope } from '../../domain/market-scope';
+
+/** Médiane brute (non masquée) et nombre d'offres à salaire exploitable qui la portent. */
+export interface SalarySample {
+  median: number | null;
+  sampleSize: number;
+}
+
+export interface ScanDates {
+  /** Début du tout premier balayage : la collecte n'a rien vu avant. */
+  first: Date | null;
+  /** Début du dernier balayage **complet** : date de la photographie affichée. */
+  latestComplete: Date | null;
+}
+
+export interface OpenStockStats {
+  openOffers: number;
+  salary: SalarySample;
+  contracts: { category: string; count: number }[];
+}
+
+export interface JobStats {
+  romeCode: string;
+  romeLabel: string | null;
+  openOffers: number;
+  newOffers: number;
+  salary: SalarySample;
+}
+
+export interface MonthStats {
+  /** `AAAA-MM`, mois de création chez France Travail. */
+  month: string;
+  offers: number;
+  salary: SalarySample;
+}
+
+export interface RegionStats {
+  regionCode: string | null;
+  regionName: string | null;
+  openOffers: number;
+  salary: SalarySample;
+}
+
+/**
+ * Port de lecture des agrégats, calculés sur `offers` (et `ingestion_runs`
+ * pour les dates de collecte). Les valeurs sont **brutes** : masquer une
+ * médiane, calculer une part, nommer une catégorie se fait dans les queries.
+ */
+export abstract class MarketReadModel {
+  abstract scanDates(): Promise<ScanDates>;
+  abstract openStock(scope: MarketScope): Promise<OpenStockStats>;
+  /** Offres créées depuis `since`, ouvertes ou déjà fermées. */
+  abstract countPublishedSince(scope: MarketScope, since: Date): Promise<number>;
+  abstract countClosedSince(scope: MarketScope, since: Date): Promise<number>;
+  /** Métiers classés par offres ouvertes décroissantes ; `newOffers` = ouvertes créées depuis `since`. */
+  abstract topJobs(scope: MarketScope, since: Date, limit: number): Promise<JobStats[]>;
+  /** Offres créées à partir du mois `fromMonth` (`AAAA-MM`), par mois, fermées comprises. */
+  abstract monthlySalaries(scope: MarketScope, fromMonth: string): Promise<MonthStats[]>;
+  abstract regions(scope: MarketScope): Promise<RegionStats[]>;
+  /** Libellé d'un code ROME tel que publié dans les offres, `null` si aucune offre ne le porte. */
+  abstract romeLabel(romeCode: string): Promise<string | null>;
+}
