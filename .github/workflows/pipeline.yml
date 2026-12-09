@@ -1,10 +1,23 @@
-name: Build & Publish pipeline
+name: Build & Publish pipeline + DAG
 
-# - pull request : tests, puis construction de l'image **sans publication**
+# Publie deux images qui vont ensemble :
+# - `ghcr.io/<owner>/job_market_view-pipeline` : le code métier, lancé par les
+#   tâches Airflow dans des Pods éphémères ;
+# - `ghcr.io/<owner>/job_market_view-dags` : l'« image de DAG », qui ne contient
+#   que `airflow/dags/` et la référence **par digest** de l'image du pipeline
+#   construite dans le même run. L'Airflow partagé d'item_scrapper la recopie
+#   au démarrage de son scheduler, fixée par son propre digest : changer ce
+#   digest est le seul geste qui met en production un DAG **et** le code qu'il
+#   lance, et revenir au précédent les ramène tous les deux.
+#
+# Les deux images sont publiées par le même workflow parce que la seconde
+# embarque le digest de la première : un changement du seul DAG republie donc
+# aussi le pipeline (même code, nouveau digest), au prix d'un build en cache.
+#
+# - pull request : tests, puis construction des images **sans publication**
 #   (un Dockerfile cassé se voit avant le merge) ;
-# - push sur main, tag `v*.*.*` : tests, puis construction et publication sur
-#   GHCR (`ghcr.io/<owner>/job_market_view-pipeline`) ;
-# - lancement manuel (onglet Actions → « Run workflow ») : republier l'image
+# - push sur main, tag `v*.*.*` : tests, puis construction et publication ;
+# - lancement manuel (onglet Actions → « Run workflow ») : republier les images
 #   d'une branche sans pousser de commit, p. ex. après la purge d'un package.
 on:
   push:
@@ -12,12 +25,14 @@ on:
     tags: ['v*.*.*']
     paths:
       - 'pipeline/**'
+      - 'airflow/**'
       - '.github/workflows/pipeline.yml'
       - '.github/workflows/docker-image.yml'
   pull_request:
     branches: [main]
     paths:
       - 'pipeline/**'
+      - 'airflow/**'
       - '.github/workflows/pipeline.yml'
       - '.github/workflows/docker-image.yml'
   workflow_dispatch:
@@ -29,9 +44,14 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Droits minimaux par défaut ; seul le job de l'image écrit dans GHCR.
+# Droits minimaux par défaut ; seuls les jobs d'image écrivent dans GHCR.
 permissions:
   contents: read
+
+env:
+  # Doit suivre l'image Airflow d'item_scrapper (et airflow/requirements-ci.txt).
+  AIRFLOW_VERSION: '2.10.4'
+  AIRFLOW_PYTHON_VERSION: '3.12'
 
 jobs:
   test:
@@ -62,6 +82,41 @@ jobs:
         working-directory: ./pipeline
         run: python -m pytest
 
+  # Le DAG tourne dans l'Airflow d'item_scrapper : on le charge ici avec la
+  # même version d'Airflow, pour qu'une erreur d'import se voie avant la
+  # publication et non par un DAG absent de l'interface.
+  dag:
+    name: Airflow — DAG
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.AIRFLOW_PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: airflow/requirements-ci.txt
+
+      # Le fichier de contraintes fige les ~200 dépendances d'Airflow aux
+      # versions publiées avec cette release : c'est la méthode d'installation
+      # documentée par Airflow, et ce qu'embarque l'image officielle.
+      - name: Install
+        working-directory: ./airflow
+        run: >-
+          pip install -r requirements-ci.txt
+          --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-${AIRFLOW_PYTHON_VERSION}.txt"
+
+      # Charger un DAG ne demande ni base de métadonnées ni cluster : le
+      # KubernetesPodOperator n'est qu'instancié, jamais exécuté.
+      - name: DAG tests
+        working-directory: ./airflow
+        env:
+          AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+        run: python -m pytest
+
   image:
     # Le balayage décide quelles offres sont fermées : publier une image dont
     # les tests n'ont pas tourné, c'est risquer de fausser l'historique dès la
@@ -74,3 +129,17 @@ jobs:
     uses: ./.github/workflows/docker-image.yml
     with:
       component: pipeline
+
+  dags-image:
+    # Après le pipeline (son digest est embarqué) et les tests du DAG.
+    needs: [image, dag]
+    name: DAG — image
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/docker-image.yml
+    with:
+      component: dags
+      context: airflow
+      build-args: |
+        PIPELINE_IMAGE=${{ needs.image.outputs.ref }}

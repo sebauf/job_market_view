@@ -1,9 +1,9 @@
 name: Image Docker (réutilisable)
 
 # Workflow « appelé » (`workflow_call`) : il ne se déclenche jamais seul. Les
-# workflows de composant (pipeline, backend, frontend) l'appellent après leurs
-# tests, pour ne garder qu'une seule copie de la construction d'image au lieu
-# de trois blocs identiques à tenir synchronisés.
+# workflows de composant (pipeline et image de DAG, backend, frontend)
+# l'appellent après leurs tests, pour ne garder qu'une seule copie de la
+# construction d'image au lieu de blocs identiques à tenir synchronisés.
 #
 # - pull request : l'image est **construite sans être publiée**. Un Dockerfile
 #   cassé (fichier oublié par `.dockerignore`, étape `npm run build` qui
@@ -15,9 +15,25 @@ on:
   workflow_call:
     inputs:
       component:
-        description: "Dossier du composant à la racine du dépôt, et suffixe du nom de l'image."
+        description: "Suffixe du nom de l'image, et dossier construit si `context` est vide."
         required: true
         type: string
+      context:
+        description: "Dossier construit, s'il diffère du composant (image de DAG : `airflow`)."
+        required: false
+        type: string
+        default: ''
+      build-args:
+        description: "Arguments de construction, un `NOM=valeur` par ligne."
+        required: false
+        type: string
+        default: ''
+    outputs:
+      ref:
+        description: >-
+          Référence immuable de l'image publiée, `ghcr.io/<owner>/<image>@sha256:…` ;
+          vide sur une PR, où rien n'est publié.
+        value: ${{ jobs.image.outputs.ref }}
 
 env:
   REGISTRY: ghcr.io
@@ -35,6 +51,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      ref: ${{ steps.ref.outputs.ref }}
 
     steps:
       - name: Checkout
@@ -51,8 +69,9 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # Tags produits :
-      # - `main`           : tag mobile, celui que k8s et le DAG tirent
-      #                      (`imagePullPolicy: Always`) ;
+      # - `main`           : tag mobile, celui que les Deployments k8s tirent
+      #                      (`imagePullPolicy: Always`) ; le DAG, lui, lance
+      #                      le pipeline par digest (cf. output `ref`) ;
       # - `sha-<7 car.>`   : tag immuable de chaque commit, pour savoir quel
       #                      code tourne et revenir en arrière
       #                      (`kubectl set image … :sha-abc1234`) ;
@@ -77,11 +96,28 @@ jobs:
       # (`scope`) : sans scope, les trois images écriraient la même entrée et
       # s'évinceraient l'une l'autre à chaque build.
       - name: Build (and push)
+        id: build
         uses: docker/build-push-action@v6
         with:
-          context: ./${{ inputs.component }}
+          context: ./${{ inputs.context || inputs.component }}
+          build-args: ${{ inputs.build-args }}
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ inputs.component }}
           cache-to: type=gha,mode=max,scope=${{ inputs.component }}
+
+      # Nom + digest de ce qui vient d'être poussé : la seule référence qu'aucune
+      # publication ultérieure ne peut faire pointer ailleurs (un tag, même
+      # `sha-…`, peut être réécrit par un run relancé). L'image de DAG s'en sert
+      # pour fixer l'image du pipeline que ses tâches lancent.
+      - name: Immutable reference
+        id: ref
+        if: github.event_name != 'pull_request'
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          test -n "$DIGEST" || { echo "::error::digest absent après publication"; exit 1; }
+          name="${REGISTRY}/${IMAGE_NAME,,}"
+          echo "ref=${name}@${DIGEST}" >> "$GITHUB_OUTPUT"
+          echo "### ${name}@${DIGEST}" >> "$GITHUB_STEP_SUMMARY"

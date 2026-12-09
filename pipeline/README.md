@@ -59,17 +59,27 @@ fonctions pures :
 
 ## Déploiement (cluster d'item_scrapper)
 
-- Image `ghcr.io/<owner>/job_market_view-pipeline:main`, publiée par
-  `.github/workflows/pipeline.yml` à chaque push sur `main` (plus un tag
-  immuable `sha-<7 caractères>` par commit, pour revenir en arrière en
-  posant `JOB_MARKET_PIPELINE_IMAGE`).
+- Image `ghcr.io/<owner>/job_market_view-pipeline`, publiée par
+  `.github/workflows/pipeline.yml` à chaque push sur `main` (tags `main` et
+  `sha-<7 caractères>`). Les tâches Airflow ne la tirent pas par tag mais
+  **par digest**, celui qu'embarque l'image de DAG.
+- Image de DAG `ghcr.io/<owner>/job_market_view-dags`, publiée par le même
+  workflow juste après : `airflow/dags/` + `pipeline_image.txt` (référence
+  `…-pipeline@sha256:…` du même run). Le scheduler de l'Airflow partagé
+  (item_scrapper) la lance en init container, fixée par son digest, et
+  recopie le DAG dans `/opt/airflow/dags/job_market/`. Pour déployer : relever
+  le digest dans le résumé du run « DAG — image » (ou sur la page du package
+  GHCR), et le donner à `k8s/install.sh` d'item_scrapper (question « Digest de l'image de DAG job_market_view »).
+  Le scheduler redémarre et charge la nouvelle version ; remettre l'ancien
+  digest revient en arrière (DAG et pipeline ensemble).
+- Pool Airflow `job_market` (2 créneaux : la normalisation et la purge
+  tournent en parallèle) : créée au démarrage du scheduler d'item_scrapper.
+  Sans elle, les tâches resteraient « scheduled » indéfiniment.
 - Secret `job-market-secrets` dans le namespace `price-tracker` :
   `k8s/base/secrets.env.example` → `secrets.env`, puis `kubectl apply -k k8s/base`.
-- DAG `airflow/dags/job_market_dag.py` (balayage → normalisation, balayage →
-  purge) : à copier dans `airflow/dags/`
-  d'item_scrapper (l'image Airflow intègre ses DAGs) en remplaçant
-  `YOUR_GITHUB_USERNAME`, ou en posant `JOB_MARKET_PIPELINE_IMAGE` sur le
-  scheduler. Le DAG naît en pause, comme tous les nouveaux DAGs.
+- Le DAG `job_market_full_scan` naît en pause, comme tous les nouveaux DAGs.
+- Hors cluster (essai local), sans `pipeline_image.txt`, le DAG lit
+  `JOB_MARKET_PIPELINE_IMAGE`, sinon le tag `main`.
 
 ## Non vérifié contre l'API réelle
 

@@ -1,0 +1,4 @@
+# Seul dags/ entre dans l'image de DAG.
+*
+!dags/
+dags/**/__pycache__
