@@ -1,0 +1,75 @@
+import { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { authAs, closeApp, createTestApp, jsonOf } from 'src/testing/http';
+import { OfferReadModel } from '../application/ports/offer.read-model';
+import { GetOfferQuery } from '../application/queries/get-offer.query';
+import { SearchOffersQuery } from '../application/queries/search-offers.query';
+import { FakeOfferReadModel } from '../testing/fakes';
+import { OffersController } from './offers.controller';
+
+/**
+ * Traverse la vraie chaîne HTTP (garde, validation, filtre d'erreurs), avec un
+ * faux read model : ni base ni réseau.
+ */
+describe('Offers — API', () => {
+  let app: NestFastifyApplication;
+  let offers: FakeOfferReadModel;
+
+  beforeEach(async () => {
+    offers = new FakeOfferReadModel();
+    app = await createTestApp({
+      controllers: [OffersController],
+      providers: [SearchOffersQuery, GetOfferQuery, { provide: OfferReadModel, useValue: offers }],
+    });
+  });
+
+  afterEach(() => closeApp(app));
+
+  it('refuse un appel sans jeton', async () => {
+    const response = await app.inject({ method: 'GET', url: '/api/v1/offers' });
+
+    expect(response.statusCode).toBe(401);
+  });
+
+  it('refuse un jeton signé avec un autre secret', async () => {
+    const forged = authAs().authorization.replace(/\.[^.]+$/, '.c2lnbmF0dXJlLWZhdXNzZQ');
+
+    const response = await app.inject({ method: 'GET', url: '/api/v1/offers', headers: { authorization: forged } });
+
+    expect(response.statusCode).toBe(401);
+  });
+
+  it('renvoie une page d’offres', async () => {
+    const response = await app.inject({ method: 'GET', url: '/api/v1/offers?q=tri&region=28', headers: authAs() });
+
+    expect(response.statusCode).toBe(200);
+    expect(jsonOf<{ total: number; pageCount: number }>(response)).toMatchObject({ total: 1, pageCount: 1 });
+    expect(offers.lastSearch?.regionCode?.value).toBe('28');
+  });
+
+  it('traduit un filtre invalide en 400 avec un code stable', async () => {
+    const response = await app.inject({ method: 'GET', url: '/api/v1/offers?contract=stage', headers: authAs() });
+
+    expect(response.statusCode).toBe(400);
+    expect(jsonOf<{ code: string }>(response).code).toBe('INVALID_CONTRACT_CATEGORY');
+  });
+
+  it('refuse un paramètre inconnu', async () => {
+    const response = await app.inject({ method: 'GET', url: '/api/v1/offers?sorted=1', headers: authAs() });
+
+    expect(response.statusCode).toBe(400);
+  });
+
+  it('renvoie 404 pour une offre inconnue', async () => {
+    const response = await app.inject({ method: 'GET', url: '/api/v1/offers/INCONNUE', headers: authAs() });
+
+    expect(response.statusCode).toBe(404);
+    expect(jsonOf<{ code: string }>(response).code).toBe('OFFER_NOT_FOUND');
+  });
+
+  it('renvoie le détail d’une offre', async () => {
+    const response = await app.inject({ method: 'GET', url: '/api/v1/offers/201ABCD', headers: authAs() });
+
+    expect(response.statusCode).toBe(200);
+    expect(jsonOf<{ franceTravailUrl: string }>(response).franceTravailUrl).toContain('201ABCD');
+  });
+});

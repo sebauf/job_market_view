@@ -1,0 +1,61 @@
+import { OfferDetailView, OfferPageView, OfferReadModel, OfferSummaryView } from '../application/ports/offer.read-model';
+import { OfferId } from '../domain/offer-id';
+import { OfferSearch } from '../domain/offer-search';
+
+export function anOfferSummary(overrides: Partial<OfferSummaryView> = {}): OfferSummaryView {
+  return {
+    id: '201ABCD',
+    title: 'Agent de tri de colis (H/F)',
+    company: 'Colis Express',
+    place: '76 - Sandouville',
+    regionName: 'Normandie',
+    romeCode: 'K2304',
+    romeLabel: 'Agent de tri',
+    contract: { category: 'interim', label: 'Intérim', detail: 'Intérim - 3 Mois' },
+    salary: { label: 'Horaire de 12.5 Euros', fullTimeAnnualMin: 22750, fullTimeAnnualMax: 22750 },
+    publishedAt: '2026-12-01T08:00:00.000Z',
+    ...overrides,
+  };
+}
+
+export function anOfferDetail(overrides: Partial<OfferDetailView> = {}): OfferDetailView {
+  return {
+    ...anOfferSummary(),
+    description: 'Tri de colis en entrepôt.',
+    experience: 'Débutant accepté',
+    qualification: 'Ouvrier qualifié',
+    sector: 'Activités de poste et de courrier',
+    workingTime: '35H/semaine',
+    workStudy: false,
+    status: 'open',
+    updatedAt: '2026-12-02T08:00:00.000Z',
+    firstSeenAt: '2026-12-01T02:00:00.000Z',
+    lastSeenAt: '2026-12-09T02:00:00.000Z',
+    closedAt: null,
+    salaryFlags: [],
+    franceTravailUrl: 'https://candidat.francetravail.fr/offres/recherche/detail/201ABCD',
+    partnerUrl: null,
+    ...overrides,
+  };
+}
+
+/** Double du port : renvoie ce qu'on lui donne et garde la dernière recherche reçue. */
+export class FakeOfferReadModel extends OfferReadModel {
+  lastSearch: OfferSearch | null = null;
+
+  constructor(
+    private readonly page: OfferPageView = { items: [anOfferSummary()], total: 1 },
+    private readonly details: OfferDetailView[] = [anOfferDetail()],
+  ) {
+    super();
+  }
+
+  async search(search: OfferSearch): Promise<OfferPageView> {
+    this.lastSearch = search;
+    return this.page;
+  }
+
+  async findById(id: OfferId): Promise<OfferDetailView | null> {
+    return this.details.find((offer) => offer.id === id.value) ?? null;
+  }
+}

@@ -1,0 +1,47 @@
+/**
+ * Forme d'un document de la collection `offers`, écrite par le pipeline
+ * (pipeline/src/collect/store.py et pipeline/src/refine/normalize.py).
+ *
+ * `payload` est la dernière version renvoyée par l'API France Travail, sans
+ * le champ `contact` ; tout y est facultatif, l'API omet les champs vides.
+ * `normalized` manque tant que la normalisation n'est pas passée sur l'offre.
+ */
+export interface OfferDocument {
+  _id: string;
+  status: 'open' | 'closed';
+  firstSeenAt: Date;
+  lastSeenAt: Date;
+  closedAt?: Date | null;
+  payload: OfferPayload;
+  normalized?: NormalizedOffer;
+}
+
+export interface OfferPayload {
+  intitule?: string;
+  description?: string;
+  dateCreation?: string;
+  dateActualisation?: string;
+  romeCode?: string;
+  romeLibelle?: string;
+  typeContratLibelle?: string;
+  experienceLibelle?: string;
+  qualificationLibelle?: string;
+  secteurActiviteLibelle?: string;
+  dureeTravailLibelle?: string;
+  alternance?: boolean;
+  entreprise?: { nom?: string };
+  lieuTravail?: { libelle?: string };
+  salaire?: { libelle?: string; commentaire?: string };
+  origineOffre?: { urlOrigine?: string };
+}
+
+export interface NormalizedOffer {
+  location?: { regionCode?: string | null; regionName?: string | null };
+  contract?: { category?: string; workStudy?: boolean };
+  salary?: {
+    status?: string;
+    fullTimeAnnualMin?: number | null;
+    fullTimeAnnualMax?: number | null;
+    flags?: string[];
+  };
+}

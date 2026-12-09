@@ -1,0 +1,63 @@
+import { Controller, Get, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { GetMarketFiltersQuery } from '../application/queries/get-market-filters.query';
+import { GetMarketOverviewQuery } from '../application/queries/get-market-overview.query';
+import { GetRegionsQuery } from '../application/queries/get-regions.query';
+import { GetSalaryTrendQuery } from '../application/queries/get-salary-trend.query';
+import { GetTopJobsQuery } from '../application/queries/get-top-jobs.query';
+import { MarketScopeQueryDto, RegionsQueryDto, TopJobsQueryDto } from './dto/market.query';
+import {
+  MarketFiltersResponse,
+  MarketOverviewResponse,
+  RegionBreakdownResponse,
+  SalaryTrendResponse,
+  TopJobsResponse,
+} from './dto/market.response';
+
+@ApiBearerAuth()
+@ApiTags('market')
+@Controller('market')
+export class MarketController {
+  constructor(
+    private readonly overview: GetMarketOverviewQuery,
+    private readonly topJobs: GetTopJobsQuery,
+    private readonly salaryTrend: GetSalaryTrendQuery,
+    private readonly regionBreakdown: GetRegionsQuery,
+    private readonly filters: GetMarketFiltersQuery,
+  ) {}
+
+  @Get('overview')
+  @ApiOperation({ summary: 'Chiffres clés : offres ouvertes, nouvelles, fermées, salaire médian, contrats' })
+  @ApiResponse({ status: 200, type: MarketOverviewResponse })
+  getOverview(@Query() query: MarketScopeQueryDto): Promise<MarketOverviewResponse> {
+    return this.overview.execute(query);
+  }
+
+  @Get('jobs')
+  @ApiOperation({ summary: 'Métiers qui recrutent, par offres ouvertes' })
+  @ApiResponse({ status: 200, type: TopJobsResponse })
+  getTopJobs(@Query() query: TopJobsQueryDto): Promise<TopJobsResponse> {
+    return this.topJobs.execute(query);
+  }
+
+  @Get('salary-trend')
+  @ApiOperation({ summary: 'Salaire médian par mois de publication, sur 12 mois' })
+  @ApiResponse({ status: 200, type: SalaryTrendResponse })
+  getSalaryTrend(@Query() query: MarketScopeQueryDto): Promise<SalaryTrendResponse> {
+    return this.salaryTrend.execute(query);
+  }
+
+  @Get('regions')
+  @ApiOperation({ summary: 'Offres ouvertes et salaire médian par région' })
+  @ApiResponse({ status: 200, type: RegionBreakdownResponse })
+  getRegions(@Query() query: RegionsQueryDto): Promise<RegionBreakdownResponse> {
+    return this.regionBreakdown.execute(query);
+  }
+
+  @Get('filters')
+  @ApiOperation({ summary: 'Valeurs des filtres (régions, contrats) et date des données' })
+  @ApiResponse({ status: 200, type: MarketFiltersResponse })
+  getFilters(): Promise<MarketFiltersResponse> {
+    return this.filters.execute();
+  }
+}

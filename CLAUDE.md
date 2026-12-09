@@ -16,7 +16,7 @@ Toute tendance repose donc sur nos propres photographies quotidiennes du stock.
 Plan détaillé (architecture, collecte, modèle de données, indicateurs) : le
 document « Job market view : architecture et plan » du projet.
 
-## Stack (cible — le dépôt démarre vide)
+## Stack
 
 Reprise de `sebauf/item_scrapper`, pour réutiliser le même cluster k8s et les
 mêmes conventions :
@@ -32,6 +32,9 @@ mêmes conventions :
   seule des agrégats — seul lecteur applicatif de la base.
 - **Frontend** (`frontend/`) : Next.js 15, React 19, Tailwind CSS v4, Auth.js v5
   (connexion Google), aucun driver de base ; appelle le backend côté serveur.
+  **PWA installable** sur Android (Chrome : « Installer l'application ») et iOS
+  (Safari : Partager → « Sur l'écran d'accueil ») — pas d'app de store, comme
+  item_scrapper.
 - **Kubernetes** (`k8s/`) : manifests Kustomize ; images publiées sur GHCR par
   GitHub Actions, déploiement manuel `kubectl apply -k`, comme item_scrapper.
 
@@ -48,6 +51,40 @@ python -m src.refine.normalize             # normalisation lieu / contrat / sala
 python -m src.maintenance.purge_raw        # purge offers_raw > 30 jours (supprime des données)
 python -m pytest                           # tests — ni réseau ni MongoDB
 ```
+
+### Backend
+
+```bash
+cd backend
+cp .env.example .env                       # MONGODB_URI, BACKEND_AUTH_SECRET
+npm run start:dev                          # :3001, Swagger sur /docs, contrat sur /openapi.json
+npm run token -- moi@gmail.com             # jeton interne pour curl / Swagger (15 min)
+npm test                                   # Jest — sans base
+```
+
+Routes, règles de calcul (médiane masquée sous 30 offres, fenêtre de 7 jours)
+et choix des agrégats à la demande : `backend/README.md`.
+
+### Frontend
+
+```bash
+cd frontend
+cp .env.example .env                       # BACKEND_URL, AUTH_SECRET, AUTH_GOOGLE_ID/SECRET, BACKEND_AUTH_SECRET
+npm run dev                                # :3000 — backend requis
+npm test                                   # Vitest + Testing Library (jsdom), sans backend
+npm run typecheck
+npm run gen:api                            # régénère src/lib/api-types.ts depuis /openapi.json du backend
+```
+
+### Kubernetes
+
+```bash
+cp k8s/base/secrets.env.example k8s/base/secrets.env   # puis renseigner
+kubectl apply -k k8s/base                              # backend, frontend, Ingress, Secret
+```
+
+Remplacer avant le premier déploiement `REPLACE_GITHUB_OWNER` (kustomization)
+et `REPLACE_DOMAIN` (Ingress du frontend, `AUTH_URL`).
 
 Détail du balayage, de la fermeture des offres et du déploiement :
 `pipeline/README.md`. DAG Airflow : `airflow/dags/job_market_dag.py`, à copier
@@ -66,6 +103,26 @@ dans l'image Airflow d'item_scrapper.
 - Débit annoncé : 10 appels/s (offres), 1 appel/s (référentiel ROME).
 - Réutilisation : citer « France Travail » comme source, avec la date des
   données et un lien, sur chaque écran.
+
+## Authentification (comme item_scrapper)
+
+Connexion Google **obligatoire** : rien n'est joignable sans session.
+
+```
+navigateur / PWA ──cookie Auth.js (JWE)──▶ frontend ──Bearer HS256 60 s──▶ backend
+```
+
+- Frontend : `src/auth.ts` (Auth.js v5, Google, session JWT sans base),
+  `src/middleware.ts` (tout est gardé sauf `/login`, `/api/auth/*`,
+  `/api/health`, le manifeste et `/icons/*` — fichiers d'installation de la
+  PWA, téléchargés sans cookie). `email_verified` exigé, liste blanche
+  `AUTH_ALLOWED_EMAILS` revérifiée à chaque requête.
+- Jeton interne : `backend/src/shared/infrastructure/auth/internal-token.ts`,
+  copie dans `frontend/src/lib/internal-token.ts` ; `iss = job-market-frontend`,
+  `aud = job-market-backend`, secret `BACKEND_AUTH_SECRET` propre à cette
+  application. `frontend/src/lib/api.ts` et `internal-token.ts` importent
+  `'server-only'`.
+- Backend : `AuthGuard` global, `@Public()` réservé aux sondes.
 
 ## Secrets — dépôt public
 

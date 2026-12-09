@@ -1,0 +1,67 @@
+# Backend — API NestJS
+
+Seul lecteur applicatif de la base `job_market` : expose les offres collectées
+par le pipeline et les indicateurs du marché, en lecture seule. Même socle
+qu'item_scrapper (NestJS 11 sur Fastify, DDD + CQRS-lite, driver MongoDB 6).
+
+```bash
+cp .env.example .env               # MONGODB_URI, BACKEND_AUTH_SECRET
+npm run start:dev                  # :3001, Swagger UI sur /docs, contrat sur /openapi.json
+npm run token -- moi@gmail.com     # jeton interne pour curl / « Authorize » de Swagger (15 min)
+npm test                           # Jest — domaine, queries, API HTTP, sans base
+```
+
+## Routes (`/api/v1`, toutes authentifiées sauf les sondes)
+
+| Route | Contenu |
+|---|---|
+| `GET /offers?q&rome&region&contract&page&pageSize` | offres **ouvertes**, les plus récentes d'abord (`q` : recherche plein texte française) |
+| `GET /offers/:id` | détail d'une offre, ouverte ou fermée, avec lien France Travail |
+| `GET /market/overview?rome&region` | offres ouvertes, publiées et fermées sur 7 jours, salaire médian, répartition des contrats, date des données |
+| `GET /market/jobs?region&limit` | métiers ROME classés par offres ouvertes |
+| `GET /market/salary-trend?rome&region` | salaire médian par mois de publication, 12 mois |
+| `GET /market/regions?rome` | offres ouvertes et salaire médian par région |
+| `GET /market/filters` | régions et contrats proposés dans les filtres, date des données |
+| `GET /health/live`, `/health/ready` | sondes Kubernetes (publiques) |
+
+Paramètre inconnu ou mal formé → 400 avec un `code` stable (`INVALID_ROME_CODE`,
+`INVALID_OFFER_SEARCH`…) ; offre inconnue → 404 `OFFER_NOT_FOUND`.
+
+## Règles de calcul
+
+- **Salaire** : brut annuel équivalent temps plein (35 h) calculé par le
+  pipeline, milieu de la fourchette. Sont écartées les offres sans salaire lu,
+  hors euros, en net, ou marquées `min_above_max`, `below_minimum_wage`,
+  `implausibly_high`. Une médiane n'est publiée qu'à partir de **30 offres**
+  (`MIN_SALARY_SAMPLE`) et toujours avec son effectif — seul propriétaire :
+  `modules/market/domain/salary-policy.ts`.
+- **Fenêtre récente** : 7 jours (`RECENT_WINDOW_DAYS`). « Publiées » compte les
+  offres créées chez France Travail dans la fenêtre ; « fermées », celles que
+  la collecte a fermées (absentes de deux balayages complets).
+- **Courbe des salaires** : par mois de création de l'offre, offres fermées
+  comprises ; un mois antérieur au premier balayage est marqué
+  `beforeCollection` (seules les offres encore en ligne à ce moment-là y
+  figurent).
+- **Date des données** (`dataAsOf`) : début du dernier balayage complet.
+
+## Agrégats calculés à la demande
+
+Les indicateurs sont calculés sur `offers` à chaque demande, puis gardés
+10 minutes en mémoire (`MARKET_CACHE_TTL_MS`). `$median` exige **MongoDB ≥ 7.0**
+(l'instance d'item_scrapper est en `mongo:7`). Si les temps de réponse
+deviennent gênants sur le stock réel, l'étape suivante est de faire écrire ces
+agrégats par le pipeline chaque nuit et de remplacer `MongoMarketReadModel` —
+le port `MarketReadModel` et tout le reste ne changent pas.
+
+Les index des écrans (dont l'index texte `offers_text`) sont créés au
+démarrage **sans bloquer** : le premier démarrage sur un gros stock reste
+sous le délai de la sonde de vivacité ; la recherche texte répond en erreur
+tant que l'index texte n'est pas construit.
+
+## Authentification
+
+Identique à item_scrapper : le frontend authentifie l'utilisateur (Google),
+puis signe à chaque appel un JWT HS256 de 60 s (`iss = job-market-frontend`,
+`aud = job-market-backend`, `sub` = adresse vérifiée) avec
+`BACKEND_AUTH_SECRET`. La garde globale (`AuthGuard`) refuse tout le reste ;
+seules les sondes sont `@Public()`. Le backend ne parle jamais à Google.

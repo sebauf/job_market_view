@@ -13,7 +13,7 @@ entièrement en lecture (les données sont écrites par le pipeline).
   (`application/ports/*.read-model.ts`), implémentés dans `infrastructure/`.
 - Entre modules, à sens unique et sans cycle ; jamais l'`infrastructure/` d'un
   autre module. Ce que plusieurs modules partagent va dans `src/shared/`
-  (`RomeCode`, `TerritoryCode`, `Period`).
+  (`RomeCode`, `RegionCode`, `ContractCategory`, `UserId`).
 - Le domaine ne connaît pas HTTP : il lève une `DomainError`, la traduction en
   400 / 404 / 409 se fait une seule fois, dans un filtre d'exception.
 
@@ -21,9 +21,9 @@ entièrement en lecture (les données sont écrites par le pipeline).
 
 | Besoin | Emplacement | Exemple |
 |---|---|---|
-| Valider une valeur une fois pour toutes | objet-valeur (`domain/`) : constructeur privé, `static create(raw: unknown)`, immuable | `RomeCode` (une lettre + 4 chiffres), `Period` |
+| Valider une valeur une fois pour toutes | objet-valeur (`domain/`) : constructeur privé, `static create(raw: unknown)`, immuable | `RomeCode` (une lettre + 4 chiffres), `OfferSearch`, `MarketScope` |
 | Une politique métier chiffrée | module de politique, **seul propriétaire** du seuil | effectif minimal pour afficher une médiane de salaire |
-| Lire pour un écran | `application/queries/*.query.ts` + port `*.read-model.ts`, structure plate | tendances par métier, salaires par mois |
+| Lire pour un écran | `application/queries/*.query.ts` + port `*.read-model.ts` (classe abstraite, jeton d'injection), structure plate | `GetSalaryTrendQuery`, `MarketReadModel` |
 | Agrégation Mongo, mapping document → DTO | `infrastructure/` (`mongo-*.read-model.ts`, `*.mapper.ts`) | |
 | Valider la requête HTTP, décrire le contrat | `interface/` (controller + `dto/`) | |
 | Doubles de test | `<module>/testing/` (exclu du build) | |

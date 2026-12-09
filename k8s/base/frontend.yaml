@@ -1,0 +1,127 @@
+# PWA Next.js : l'application installable sur Android et iOS.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: job-market-frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: job-market-frontend
+  template:
+    metadata:
+      labels:
+        app: job-market-frontend
+    spec:
+      imagePullSecrets:
+        - name: ghcr-pull-secret
+      containers:
+        - name: frontend
+          image: ghcr.io/REPLACE_GITHUB_OWNER/job_market_view-frontend:main
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 3000
+          env:
+            # Aucune connexion MongoDB : le frontend interroge l'API côté serveur.
+            - name: BACKEND_URL
+              value: http://job-market-backend
+            # Connexion Google (Auth.js) — cf. frontend/.env.example.
+            - name: AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: job-market-secrets
+                  key: AUTH_SECRET
+            - name: AUTH_GOOGLE_ID
+              valueFrom:
+                secretKeyRef:
+                  name: job-market-secrets
+                  key: AUTH_GOOGLE_ID
+            - name: AUTH_GOOGLE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: job-market-secrets
+                  key: AUTH_GOOGLE_SECRET
+            - name: AUTH_ALLOWED_EMAILS
+              valueFrom:
+                secretKeyRef:
+                  name: job-market-secrets
+                  key: AUTH_ALLOWED_EMAILS
+                  optional: true
+            # URL publique HTTPS, obligatoire : elle fixe l'URL de rappel OAuth
+            # et fait poser des cookies `Secure`, jamais envoyés en HTTP clair.
+            # Une PWA ne s'installe d'ailleurs qu'en HTTPS.
+            - name: AUTH_URL
+              valueFrom:
+                secretKeyRef:
+                  name: job-market-secrets
+                  key: AUTH_URL
+            - name: BACKEND_AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: job-market-secrets
+                  key: BACKEND_AUTH_SECRET
+            - name: NODE_ENV
+              value: production
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          # /api/health est hors du middleware d'authentification : sonder `/`
+          # ne mesurerait qu'une redirection vers /login.
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 15
+            periodSeconds: 30
+            failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: job-market-frontend
+spec:
+  selector:
+    app: job-market-frontend
+  ports:
+    - port: 80
+      targetPort: 3000
+  type: ClusterIP
+---
+# Host **obligatoire** : l'ingress du frontend d'item_scrapper est sans host
+# (il prend tout) ; chez Traefik une règle avec host est plus spécifique et
+# gagne. Le domaine doit être en HTTPS : Google n'accepte que des URLs de
+# rappel HTTPS, et un navigateur n'installe une PWA qu'en HTTPS.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: job-market-frontend
+  # annotations:
+  #   cert-manager.io/cluster-issuer: "letsencrypt-prod"
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: REPLACE_DOMAIN.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: job-market-frontend
+                port:
+                  number: 80
+  # tls:
+  #   - hosts:
+  #       - REPLACE_DOMAIN.example.com
+  #     secretName: job-market-frontend-tls

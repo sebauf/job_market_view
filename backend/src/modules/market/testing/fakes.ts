@@ -1,0 +1,94 @@
+import {
+  JobStats,
+  MarketReadModel,
+  MonthStats,
+  OpenStockStats,
+  RegionStats,
+  ScanDates,
+} from '../application/ports/market.read-model';
+import { MarketScope } from '../domain/market-scope';
+
+export interface FakeMarketData {
+  scans: ScanDates;
+  stock: OpenStockStats;
+  publishedSince: number;
+  closedSince: number;
+  jobs: JobStats[];
+  months: MonthStats[];
+  regions: RegionStats[];
+  romeLabels: Record<string, string>;
+}
+
+export function defaultMarketData(): FakeMarketData {
+  return {
+    scans: { first: new Date('2026-11-20T02:00:00Z'), latestComplete: new Date('2026-12-09T02:00:00Z') },
+    stock: {
+      openOffers: 200,
+      salary: { median: 26_500, sampleSize: 120 },
+      contracts: [
+        { category: 'cdd', count: 50 },
+        { category: 'cdi', count: 150 },
+      ],
+    },
+    publishedSince: 40,
+    closedSince: 12,
+    jobs: [
+      { romeCode: 'K2304', romeLabel: 'Agent de tri', openOffers: 80, newOffers: 10, salary: { median: 23_000, sampleSize: 50 } },
+      { romeCode: 'D1102', romeLabel: 'Boulanger', openOffers: 20, newOffers: 2, salary: { median: 25_000, sampleSize: 5 } },
+    ],
+    months: [{ month: '2026-12', offers: 30, salary: { median: 27_000, sampleSize: 30 } }],
+    regions: [
+      { regionCode: '84', regionName: 'Auvergne-Rhône-Alpes', openOffers: 50, salary: { median: 27_000, sampleSize: 40 } },
+      { regionCode: null, regionName: null, openOffers: 10, salary: { median: null, sampleSize: 0 } },
+      { regionCode: '11', regionName: 'Île-de-France', openOffers: 90, salary: { median: 31_000, sampleSize: 70 } },
+    ],
+    romeLabels: { K2304: 'Agent de tri' },
+  };
+}
+
+/** Double du port : renvoie des chiffres fixes et note les arguments reçus. */
+export class FakeMarketReadModel extends MarketReadModel {
+  readonly calls: { method: string; scope: string; since?: string; extra?: unknown }[] = [];
+
+  constructor(private readonly data: FakeMarketData = defaultMarketData()) {
+    super();
+  }
+
+  async scanDates(): Promise<ScanDates> {
+    return this.data.scans;
+  }
+
+  async openStock(scope: MarketScope): Promise<OpenStockStats> {
+    this.calls.push({ method: 'openStock', scope: scope.key });
+    return this.data.stock;
+  }
+
+  async countPublishedSince(scope: MarketScope, since: Date): Promise<number> {
+    this.calls.push({ method: 'countPublishedSince', scope: scope.key, since: since.toISOString() });
+    return this.data.publishedSince;
+  }
+
+  async countClosedSince(scope: MarketScope, since: Date): Promise<number> {
+    this.calls.push({ method: 'countClosedSince', scope: scope.key, since: since.toISOString() });
+    return this.data.closedSince;
+  }
+
+  async topJobs(scope: MarketScope, since: Date, limit: number): Promise<JobStats[]> {
+    this.calls.push({ method: 'topJobs', scope: scope.key, since: since.toISOString(), extra: limit });
+    return this.data.jobs.slice(0, limit);
+  }
+
+  async monthlySalaries(scope: MarketScope, fromMonth: string): Promise<MonthStats[]> {
+    this.calls.push({ method: 'monthlySalaries', scope: scope.key, extra: fromMonth });
+    return this.data.months;
+  }
+
+  async regions(scope: MarketScope): Promise<RegionStats[]> {
+    this.calls.push({ method: 'regions', scope: scope.key });
+    return this.data.regions;
+  }
+
+  async romeLabel(romeCode: string): Promise<string | null> {
+    return this.data.romeLabels[romeCode] ?? null;
+  }
+}

@@ -1,0 +1,146 @@
+// Verrou : ce module lit la session et signe le jeton interne avec
+// BACKEND_AUTH_SECRET. Importé par erreur depuis un composant client, il ferait
+// échouer le build au lieu d'embarquer ce code dans le navigateur.
+import 'server-only';
+import { redirect } from 'next/navigation';
+import { auth } from '@/auth';
+import type { components } from './api-types';
+import { signInternalToken } from './internal-token';
+
+/**
+ * Client de l'API backend — seul chemin d'accès aux données, comme dans
+ * item_scrapper : le frontend n'ouvre aucune connexion MongoDB, et tous les
+ * appels partent du serveur Next (Server Components), jamais du navigateur. Le
+ * backend est un Service ClusterIP sans Ingress, injoignable de l'extérieur.
+ *
+ * Chaque appel porte l'identité de l'utilisateur connecté, sous la forme d'un
+ * jeton interne signé (cf. `internal-token.ts`).
+ *
+ * Les types viennent de `api-types.ts`, généré depuis le contrat OpenAPI du
+ * backend (`npm run gen:api`) : une réponse qui changerait de forme casse la
+ * compilation plutôt que l'affichage.
+ */
+
+type Schemas = components['schemas'];
+
+export type OfferSummary = Schemas['OfferSummaryResponse'];
+export type OfferDetail = Schemas['OfferDetailResponse'];
+export type OfferSearchResult = Schemas['OfferSearchResponse'];
+export type Salary = Schemas['SalaryResponse'];
+export type ContractShare = Schemas['ContractShareResponse'];
+export type MarketOverview = Schemas['MarketOverviewResponse'];
+export type TopJob = Schemas['TopJobResponse'];
+export type TopJobs = Schemas['TopJobsResponse'];
+export type SalaryTrend = Schemas['SalaryTrendResponse'];
+export type SalaryTrendPoint = Schemas['SalaryTrendPointResponse'];
+export type RegionBreakdown = Schemas['RegionBreakdownResponse'];
+export type RegionRow = Schemas['RegionResponse'];
+export type MarketFilters = Schemas['MarketFiltersResponse'];
+
+const BASE_URL = process.env.BACKEND_URL ?? 'http://localhost:3001';
+const API = `${BASE_URL}/api/v1`;
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string | null,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+interface ApiErrorBody {
+  code?: string;
+  message?: string | string[];
+}
+
+async function toApiError(response: Response, path: string): Promise<ApiError> {
+  let body: ApiErrorBody = {};
+  try {
+    body = (await response.json()) as ApiErrorBody;
+  } catch {
+    // Réponse non JSON (502 d'un proxy, backend indisponible) : on garde le statut.
+  }
+  const message = Array.isArray(body.message) ? body.message.join(', ') : body.message;
+  return new ApiError(response.status, body.code ?? null, message ?? `${path} → HTTP ${response.status}`);
+}
+
+/**
+ * `no-store` : les agrégats sont déjà mis en cache par le backend (10 min) ;
+ * un second cache ici retarderait l'affichage des données de la nuit sans
+ * rien économiser de notable.
+ */
+async function request<T>(path: string): Promise<T> {
+  const response = await fetch(API + path, { cache: 'no-store', headers: await authorization() });
+  if (!response.ok) throw await toApiError(response, path);
+  return (await response.json()) as T;
+}
+
+/**
+ * En-tête `Authorization` au nom de l'utilisateur de la session. Sans session,
+ * on renvoie vers la connexion plutôt que d'appeler le backend pour un 401
+ * certain (le middleware l'empêche normalement ; ce garde couvre le cas où il
+ * serait contourné ou mal configuré).
+ */
+async function authorization(): Promise<{ authorization: string }> {
+  const session = await auth();
+  const email = session?.user?.email;
+  if (!email) redirect('/login');
+
+  const secret = process.env.BACKEND_AUTH_SECRET;
+  if (!secret) throw new Error('BACKEND_AUTH_SECRET est requise pour appeler le backend.');
+
+  return { authorization: `Bearer ${signInternalToken(email, secret)}` };
+}
+
+/** `?a=1&b=2` sans les valeurs absentes ; chaîne vide s'il ne reste rien. */
+function query(params: Record<string, string | number | null | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== null && value !== undefined && value !== '') search.set(key, String(value));
+  }
+  const text = search.toString();
+  return text ? `?${text}` : '';
+}
+
+export interface Scope {
+  rome?: string | null;
+  region?: string | null;
+}
+
+export function getOverview(scope: Scope = {}): Promise<MarketOverview> {
+  return request(`/market/overview${query({ rome: scope.rome, region: scope.region })}`);
+}
+
+export function getTopJobs(params: { region?: string | null; limit?: number } = {}): Promise<TopJobs> {
+  return request(`/market/jobs${query(params)}`);
+}
+
+export function getSalaryTrend(scope: Scope = {}): Promise<SalaryTrend> {
+  return request(`/market/salary-trend${query({ rome: scope.rome, region: scope.region })}`);
+}
+
+export function getRegions(params: { rome?: string | null } = {}): Promise<RegionBreakdown> {
+  return request(`/market/regions${query(params)}`);
+}
+
+export function getFilters(): Promise<MarketFilters> {
+  return request('/market/filters');
+}
+
+/** `queryString` est produit par `buildOfferQueryString` (lib/search-params.ts), donc déjà normalisé. */
+export function searchOffers(queryString: string): Promise<OfferSearchResult> {
+  return request(`/offers${queryString}`);
+}
+
+/** `null` si l'offre est inconnue ou l'identifiant mal formé — les autres erreurs remontent. */
+export async function getOffer(id: string): Promise<OfferDetail | null> {
+  try {
+    return await request<OfferDetail>(`/offers/${encodeURIComponent(id)}`);
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return null;
+    throw error;
+  }
+}
