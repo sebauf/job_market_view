@@ -2,7 +2,7 @@
 
 Les conventions reprennent celles du pipeline de item_scrapper, qui ont fait
 leurs preuves (tests sans base ni réseau, agrégations vérifiées en CI). La
-collecte existe ; raffinage et agrégats sont à venir : mettre ce fichier à
+collecte et la normalisation existent ; le reste du raffinage et les agrégats sont à venir : mettre ce fichier à
 jour avec eux.
 
 ## Organisation
@@ -16,7 +16,8 @@ src/collect/                 balayage complet : découpage en tranches (slicing)
                              écriture (store), fermeture des offres disparues (close_offers),
                              point d'entrée (full_scan)
 src/maintenance/             purge_raw — seule suppression de données
-src/refine/                  (à venir) salaires, ROME, géographie, doublons, durées de vie
+src/refine/                  normalisation (normalize) : lieu (geography, regions), contrat et temps
+                             de travail (contract), salaire (salary) ; à venir : ROME, doublons, durées de vie
 src/aggregate/               (à venir) stock_daily et agrégats mensuels lus par le backend
 ```
 
@@ -56,6 +57,11 @@ appel. Ce sont ces commandes que lancent les tâches Airflow.
   d'être levée. Un `except Exception` large n'est admis qu'à une frontière où
   l'échec ne doit pas tout arrêter, **avec journalisation et la raison sur la
   ligne** : `except Exception as error:  # noqa: BLE001 — une tranche ratée ne doit pas arrêter le balayage`.
+- **Une normalisation versionnée.** Les règles de `src/refine/` écrivent
+  `offers.normalized` avec `NORMALIZATION_VERSION` ; changer une règle sans
+  incrémenter la version laisse le stock calculé avec l'ancienne. Une anomalie
+  (salaire sous le SMIC, bornes inversées) devient un drapeau, jamais une
+  correction silencieuse.
 - **Seule la purge du brut supprime des données** (`offers_raw` au-delà de la
   rétention). Les offres fermées restent dans `offers` : elles sont
   l'historique.

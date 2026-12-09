@@ -10,6 +10,7 @@ cd pipeline
 python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 cp .env.example .env                 # MONGODB_URI, FT_CLIENT_ID, FT_CLIENT_SECRET
 .venv/bin/python -m src.collect.full_scan       # balayage complet (code 1 si incomplet)
+.venv/bin/python -m src.refine.normalize        # normalisation lieu / contrat / salaire (incrémentale)
 .venv/bin/python -m src.maintenance.purge_raw   # purge du brut > 30 jours (supprime des données)
 .venv/bin/python -m pytest                      # tests : ni réseau ni base
 ```
@@ -30,13 +31,40 @@ cp .env.example .env                 # MONGODB_URI, FT_CLIENT_ID, FT_CLIENT_SECR
 5. S'il est complet, ferme les offres absentes des deux derniers balayages
    complets.
 
+## Normalisation (`src/refine/`)
+
+Après le balayage, `python -m src.refine.normalize` écrit dans chaque offre de
+`offers` un sous-document `normalized`, calculé depuis `payload` par des
+fonctions pures :
+
+| Bloc | Module | Contenu principal |
+|---|---|---|
+| `location` | `geography.py` | `level` (`commune`, `departement`, `region`, `country`, `foreign`, `unknown`), `communeCode` (INSEE), `departementCode`, `regionCode` et `regionName` (COG INSEE), `postalCode`, `latitude`/`longitude` contrôlées |
+| `contract` | `contract.py` | `code` de l'API, `category` (`cdi`, `cdd`, `interim`, `seasonal`, `self_employed`, `other`, `unknown`), `permanent`, `durationDays`, `workStudy` (alternance), `insertion` |
+| `workingTime` | `contract.py` | `weeklyHours`, `fullTime` |
+| `salary` | `salary.py` | `status` (`parsed`, `absent`, `unparsed`), `source` (`label` ou `comment`), `period`, `currency`, `basis` (`gross`/`net`), `min`/`max`, `monthsPerYear`, `annualMin`/`annualMax` (brut annuel versé), `fullTimeAnnualMin`/`Max` (équivalent temps plein 35 h), `flags` |
+
+- **Incrémental** : seules les offres nouvelles, actualisées
+  (`dateActualisation`) ou normalisées par une autre `NORMALIZATION_VERSION`
+  sont traitées. Changer une règle = incrémenter cette version.
+- **Rien n'est corrigé en silence** : un salaire sous le SMIC, invraisemblable
+  ou supposé à temps plein porte un drapeau dans `salary.flags` ; c'est
+  l'agrégation qui décide d'exclure.
+- Chaque passage est journalisé dans `ingestion_runs` (`kind: "normalize"`) avec
+  la répartition des niveaux de lieu, des catégories de contrat, des statuts et
+  des drapeaux de salaire : une hausse de `unparsed` signale un nouveau format
+  de libellé chez France Travail.
+- Seuils à tenir à jour : `MINIMUM_HOURLY_WAGE` (SMIC, à chaque
+  revalorisation) dans `salary.py`.
+
 ## Déploiement (cluster d'item_scrapper)
 
 - Image `ghcr.io/<owner>/job_market_view-pipeline:main`, publiée par
   `.github/workflows/pipeline.yml` à chaque push sur `main`.
 - Secret `job-market-secrets` dans le namespace `price-tracker` :
   `k8s/base/secrets.env.example` → `secrets.env`, puis `kubectl apply -k k8s/base`.
-- DAG `airflow/dags/job_market_dag.py` : à copier dans `airflow/dags/`
+- DAG `airflow/dags/job_market_dag.py` (balayage → normalisation, balayage →
+  purge) : à copier dans `airflow/dags/`
   d'item_scrapper (l'image Airflow intègre ses DAGs) en remplaçant
   `YOUR_GITHUB_USERNAME`, ou en posant `JOB_MARKET_PIPELINE_IMAGE` sur le
   scheduler. Le DAG naît en pause, comme tous les nouveaux DAGs.

@@ -44,6 +44,7 @@ cd pipeline
 python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 cp .env.example .env                       # MONGODB_URI, FT_CLIENT_ID, FT_CLIENT_SECRET
 python -m src.collect.full_scan            # balayage complet, code 1 si incomplet
+python -m src.refine.normalize             # normalisation lieu / contrat / salaire (incrémentale)
 python -m src.maintenance.purge_raw        # purge offers_raw > 30 jours (supprime des données)
 python -m pytest                           # tests — ni réseau ni MongoDB
 ```
