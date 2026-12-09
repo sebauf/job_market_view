@@ -1,12 +1,13 @@
-"""Le DAG se charge dans l'Airflow d'item_scrapper, avec le bon enchaînement.
+"""Le DAG se charge dans l'Airflow partagé d'item_scrapper, avec le bon enchaînement.
 
-Ce DAG n'a pas d'image à lui : il est recopié dans l'image Airflow
-d'item_scrapper. Une erreur d'import (provider manquant, paramètre renommé
-d'une version d'Airflow à l'autre) ne se verrait donc qu'une fois l'image
-republiée là-bas, par un DAG absent de l'interface. Ces tests chargent le
-fichier comme le ferait le scheduler, avec la même version d'Airflow
-(cf. `.github/workflows/airflow.yml`).
+Ce DAG voyage dans une image de DAG que le scheduler d'item_scrapper recopie
+au démarrage (cf. `airflow/Dockerfile`). Une erreur d'import (provider
+manquant, paramètre renommé d'une version d'Airflow à l'autre) ne se verrait
+donc qu'en production, par un DAG absent de l'interface. Ces tests chargent
+le fichier comme le ferait le scheduler, avec la même version d'Airflow
+(cf. `.github/workflows/pipeline.yml`), avant que l'image ne soit publiée.
 """
+import importlib.util
 from pathlib import Path
 
 import pytest
@@ -14,6 +15,13 @@ from airflow.models import DagBag
 
 DAGS_FOLDER = Path(__file__).resolve().parents[1] / "dags"
 DAG_ID = "job_market_full_scan"
+
+
+def load_dag_module():
+    spec = importlib.util.spec_from_file_location("job_market_dag", DAGS_FOLDER / "job_market_dag.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 @pytest.fixture(scope="module")
@@ -51,3 +59,59 @@ def test_chaque_tache_lance_un_module_du_pipeline(dag_bag):
         module = task.cmds[-1]
         module_path = pipeline_modules / (module.replace(".", "/") + ".py")
         assert module_path.is_file(), f"{task.task_id} lance {module}, introuvable dans pipeline/"
+
+
+# La base de métadonnées d'Airflow est partagée avec les DAGs d'item_scrapper :
+# un identifiant sans préfixe pourrait un jour écraser le leur, ou l'inverse.
+def test_tous_les_dag_id_portent_le_prefixe_du_projet(dag_bag):
+    assert dag_bag.dags
+    for dag_id in dag_bag.dags:
+        assert dag_id.startswith("job_market_"), dag_id
+
+
+# La pool borne les créneaux que ce projet peut prendre au scheduler commun.
+def test_chaque_tache_passe_par_la_pool_du_projet(dag_bag):
+    for dag in dag_bag.dags.values():
+        for task in dag.tasks:
+            assert task.pool == "job_market", f"{dag.dag_id}.{task.task_id}"
+
+
+def test_le_code_metier_tourne_dans_un_pod_et_non_dans_airflow(dag_bag):
+    from airflow.providers.cncf.kubernetes.operators.pod import KubernetesPodOperator
+
+    for dag in dag_bag.dags.values():
+        for task in dag.tasks:
+            assert isinstance(task, KubernetesPodOperator), f"{dag.dag_id}.{task.task_id}"
+            assert task.env_from[0].secret_ref.name == "job-market-secrets"
+
+
+def test_l_image_fixee_par_la_ci_l_emporte_sur_le_scheduler(tmp_path):
+    module = load_dag_module()
+    pinned = tmp_path / "pipeline_image.txt"
+    pinned.write_text("ghcr.io/o/job_market_view-pipeline@sha256:abc\n", encoding="utf-8")
+    environ = {"JOB_MARKET_PIPELINE_IMAGE": "ghcr.io/o/job_market_view-pipeline:main"}
+
+    assert module.pipeline_image(pinned, environ) == "ghcr.io/o/job_market_view-pipeline@sha256:abc"
+
+
+def test_sans_image_fixee_la_variable_du_scheduler_puis_main(tmp_path):
+    module = load_dag_module()
+    absent = tmp_path / "pipeline_image.txt"
+
+    assert module.pipeline_image(absent, {"JOB_MARKET_PIPELINE_IMAGE": "img:sha-1234567"}) == "img:sha-1234567"
+    assert module.pipeline_image(absent, {}) == module.FALLBACK_PIPELINE_IMAGE
+
+
+def test_un_fichier_vide_ne_fixe_rien(tmp_path):
+    module = load_dag_module()
+    empty = tmp_path / "pipeline_image.txt"
+    empty.write_text("\n", encoding="utf-8")
+
+    assert module.pipeline_image(empty, {}) == module.FALLBACK_PIPELINE_IMAGE
+
+
+def test_un_digest_reste_en_cache_un_tag_mobile_est_toujours_retelecharge():
+    module = load_dag_module()
+
+    assert module.pull_policy("ghcr.io/o/p@sha256:abc") == "IfNotPresent"
+    assert module.pull_policy("ghcr.io/o/p:main") == "Always"

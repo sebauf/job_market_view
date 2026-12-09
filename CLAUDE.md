@@ -25,8 +25,10 @@ mêmes conventions :
   l'API France Travail (OAuth2 *client credentials*, limiteur de débit,
   pagination), balayage complet découpé en tranches, raffinage, agrégats.
   Tests `pytest` + `mongomock`, sans réseau.
-- **Airflow** : l'instance existante de item_scrapper ; les tâches tournent en
-  Pods éphémères (`KubernetesPodOperator`) à partir de l'image du pipeline.
+- **Airflow** : l'instance existante de item_scrapper, **partagée** ; ce dépôt
+  y livre son DAG par une « image de DAG » (pas de copie, pas de git-sync), et
+  les tâches tournent en Pods éphémères (`KubernetesPodOperator`) à partir de
+  l'image du pipeline.
 - **MongoDB** : l'instance existante, base dédiée `job_market`.
 - **Backend** (`backend/`) : NestJS 11 sur Fastify, DDD + CQRS-lite, lecture
   seule des agrégats — seul lecteur applicatif de la base.
@@ -87,21 +89,33 @@ Remplacer avant le premier déploiement `REPLACE_GITHUB_OWNER` (kustomization)
 et `REPLACE_DOMAIN` (Ingress du frontend, `AUTH_URL`).
 
 Détail du balayage, de la fermeture des offres et du déploiement :
-`pipeline/README.md`. DAG Airflow : `airflow/dags/job_market_dag.py`, à copier
-dans l'image Airflow d'item_scrapper.
+`pipeline/README.md`. DAG Airflow : `airflow/dags/job_market_dag.py`, livré à
+l'Airflow d'item_scrapper par l'image de DAG (section suivante).
 
 ### CI (GitHub Actions, `.github/workflows/`)
 
 | Workflow | Déclenché par | Fait |
 |---|---|---|
-| `pipeline.yml`, `backend.yml`, `frontend.yml` | PR, push `main`, tag `v*.*.*`, manuel | tests (+ typecheck Node), puis image via `docker-image.yml` |
-| `docker-image.yml` | appelé seulement (`workflow_call`) | PR : build sans push ; sinon build + push GHCR, tags `main`, `sha-<7>`, semver |
-| `airflow.yml` | `airflow/**`, `pipeline/src/**` | charge le DAG avec Airflow 2.10.4 (version de l'image d'item_scrapper) |
+| `pipeline.yml` | `pipeline/**`, `airflow/**` (PR, push `main`, tag `v*.*.*`, manuel) | tests du pipeline + chargement du DAG avec Airflow 2.10.4 (Python 3.12, version de l'image d'item_scrapper), puis image du pipeline, puis image de DAG qui embarque le digest de la première |
+| `backend.yml`, `frontend.yml` | PR, push `main`, tag `v*.*.*`, manuel | tests + typecheck, puis image via `docker-image.yml` |
+| `docker-image.yml` | appelé seulement (`workflow_call`) | PR : build sans push ; sinon build + push GHCR, tags `main`, `sha-<7>`, semver ; sortie `ref` = `nom@sha256:…` |
 | `k8s.yml` | `k8s/**` | `kubectl kustomize` + `kubeconform -strict` |
 
-Images : `ghcr.io/<owner>/job_market_view-{pipeline,backend,frontend}`. Le
-DAG n'a pas d'image : il voyage dans celle d'Airflow d'item_scrapper. Aucun
-secret de dépôt : la publication utilise le `GITHUB_TOKEN` du run.
+Images : `ghcr.io/<owner>/job_market_view-{pipeline,dags,backend,frontend}`.
+Aucun secret de dépôt : la publication utilise le `GITHUB_TOKEN` du run.
+
+### Image de DAG (Airflow partagé)
+
+`airflow/Dockerfile` : busybox + `airflow/dags/` sous `/dags/job_market/`, plus
+`pipeline_image.txt` = image du pipeline **par digest**, construite au même
+run. Le scheduler d'item_scrapper la lance en init container, fixée par son
+digest (overlay prod d'item_scrapper), et recopie `/dags/job_market/` dans
+`/opt/airflow/dags/job_market/`. Mettre en production = changer ce digest
+(affiché dans le résumé du run « DAG — image ») ; revenir en arrière = remettre
+l'ancien : DAG et code du pipeline bougent ensemble. Règles de cohabitation,
+vérifiées par `airflow/tests/` : `dag_id` préfixé `job_market_`, toutes les
+tâches dans la pool `job_market` (créée par le scheduler d'item_scrapper),
+code métier seulement en `KubernetesPodOperator` avec `job-market-secrets`.
 
 ```bash
 cd airflow && pip install -r requirements-ci.txt \

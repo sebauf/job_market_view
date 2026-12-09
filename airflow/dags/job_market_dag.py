@@ -1,11 +1,40 @@
 """Balayage quotidien des offres France Travail, normalisation, puis purge du brut ancien.
 
-Ce fichier est fait pour l'Airflow **existant** de item_scrapper, dont l'image
-intègre ses DAGs (pas de volume de DAGs en k8s) : il faut le copier dans
-`airflow/dags/` de item_scrapper, et republier l'image Airflow. Il ne dépend
-pas de `pipeline_tasks.py` de ce dépôt-là, qui injecte le Secret de
-item_scrapper dans tous ses Pods : ici les Pods ne reçoivent que
-`job-market-secrets` (URI Mongo, identifiants France Travail).
+Ce fichier tourne dans l'Airflow **partagé** hébergé par item_scrapper, sans
+y être recopié : la CI de ce dépôt le publie dans une petite « image de DAG »
+(`ghcr.io/<owner>/job_market_view-dags`, cf. `airflow/Dockerfile`), qu'un
+init container du scheduler d'item_scrapper recopie dans
+`/opt/airflow/dags/job_market/` à chaque démarrage. Cette image est fixée par
+son digest dans le déploiement d'Airflow : rien de ce dépôt n'arrive en
+production sans que ce digest soit changé à la main.
+
+Cohabitation avec les DAGs des autres projets :
+
+- tout `dag_id` de ce dépôt commence par `job_market_` (`DAG_ID_PREFIX`) : la
+  base de métadonnées d'Airflow est commune, deux DAGs de même identifiant
+  s'écraseraient l'un l'autre ;
+- toutes les tâches passent par la pool `job_market` (`POOL`), créée par le
+  scheduler d'item_scrapper : ce projet ne peut pas occuper plus de créneaux
+  d'exécution que cette pool n'en a, quoi qu'il arrive à ses DAGs ;
+- le code métier ne s'exécute jamais dans le processus d'Airflow : chaque
+  tâche lance l'image du pipeline dans un Pod éphémère
+  (`KubernetesPodOperator`), avec ses propres dépendances et le seul Secret
+  `job-market-secrets`. Ce DAG n'importe donc rien de `pipeline/`, et ne
+  dépend pas de `pipeline_tasks.py` d'item_scrapper, qui injecte le Secret
+  d'item_scrapper dans tous ses Pods.
+
+Image du pipeline lancée par les tâches (`pipeline_image()`), par ordre de
+priorité :
+
+1. `pipeline_image.txt`, posé à côté de ce fichier par la CI lors de la
+   construction de l'image de DAG : la référence **par digest** de l'image du
+   pipeline construite au même commit. Fixer l'image de DAG fixe donc aussi le
+   code qui tourne, et un retour arrière ramène les deux ensemble ;
+2. la variable `JOB_MARKET_PIPELINE_IMAGE` du scheduler (hors image de DAG :
+   essais locaux) ;
+3. le tag mobile `main` (`FALLBACK_PIPELINE_IMAGE`).
+
+Horaires et délais :
 
 - 02:30 heure de Paris : le stock de la nuit est stable et le scrape
   d'item_scrapper (01:00 + délai aléatoire) ne partage avec ce DAG que le
@@ -23,6 +52,7 @@ item_scrapper dans tous ses Pods : ici les Pods ne reçoivent que
 """
 import os
 from datetime import timedelta
+from pathlib import Path
 
 import pendulum
 from airflow import DAG
@@ -30,9 +60,36 @@ from airflow.providers.cncf.kubernetes.operators.pod import KubernetesPodOperato
 from airflow.utils.trigger_rule import TriggerRule
 from kubernetes.client import models as k8s
 
-IMAGE = os.environ.get("JOB_MARKET_PIPELINE_IMAGE", "ghcr.io/YOUR_GITHUB_USERNAME/job_market_view-pipeline:main")
+DAG_ID_PREFIX = "job_market_"
+POOL = "job_market"
 NAMESPACE = os.environ.get("AIRFLOW_K8S_NAMESPACE", "price-tracker")
 SECRET_NAME = "job-market-secrets"
+
+PINNED_IMAGE_FILE = Path(__file__).with_name("pipeline_image.txt")
+FALLBACK_PIPELINE_IMAGE = "ghcr.io/YOUR_GITHUB_USERNAME/job_market_view-pipeline:main"
+
+
+def pipeline_image(pinned_file: Path = PINNED_IMAGE_FILE, environ=os.environ) -> str:
+    """Image du pipeline : celle fixée par la CI, sinon celle du scheduler, sinon `main`."""
+    if pinned_file.is_file():
+        pinned = pinned_file.read_text(encoding="utf-8").strip()
+        if pinned:
+            return pinned
+    return environ.get("JOB_MARKET_PIPELINE_IMAGE") or FALLBACK_PIPELINE_IMAGE
+
+
+def pull_policy(image: str) -> str:
+    """`IfNotPresent` pour un digest (immuable), `Always` pour un tag (mobile).
+
+    Un tag comme `main` est réécrit à chaque publication : sans `Always`, le
+    nœud réutiliserait l'image en cache. Un digest désigne au contraire un
+    contenu unique : le cache est forcément le bon, et le Pod démarre même si
+    GHCR est injoignable.
+    """
+    return "IfNotPresent" if "@sha256:" in image else "Always"
+
+
+IMAGE = pipeline_image()
 
 
 def pipeline_task(task_id: str, module: str, timeout: timedelta, **kwargs) -> KubernetesPodOperator:
@@ -41,11 +98,11 @@ def pipeline_task(task_id: str, module: str, timeout: timedelta, **kwargs) -> Ku
         name=f"job-market-{task_id.replace('_', '-')}",
         namespace=NAMESPACE,
         image=IMAGE,
-        # Tag mobile `main` : sans `Always`, le nœud réutiliserait l'image en cache.
-        image_pull_policy="Always",
+        image_pull_policy=pull_policy(IMAGE),
         cmds=["python", "-m", module],
         env_from=[k8s.V1EnvFromSource(secret_ref=k8s.V1SecretEnvSource(name=SECRET_NAME))],
         image_pull_secrets=[k8s.V1LocalObjectReference(name="ghcr-pull-secret")],
+        pool=POOL,
         is_delete_operator_pod=True,
         get_logs=True,
         in_cluster=True,
@@ -55,9 +112,9 @@ def pipeline_task(task_id: str, module: str, timeout: timedelta, **kwargs) -> Ku
 
 
 with DAG(
-    dag_id="job_market_full_scan",
+    dag_id=f"{DAG_ID_PREFIX}full_scan",
     description="France Travail : balayage complet des offres -> offers, normalisation, purge de offers_raw",
-    default_args={"owner": "airflow", "retries": 1, "retry_delay": timedelta(minutes=30)},
+    default_args={"owner": "job_market_view", "retries": 1, "retry_delay": timedelta(minutes=30)},
     schedule="30 2 * * *",
     start_date=pendulum.datetime(2026, 12, 1, tz="Europe/Paris"),
     catchup=False,

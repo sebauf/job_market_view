@@ -29,6 +29,11 @@ ses adresses ou une personne. Aucune session consolidée pour l'instant
   (+ cache mémoire 10 min) plutôt que précalculés par le pipeline : premier
   jet. À basculer vers des collections d'agrégats écrites par le pipeline si
   les temps de réponse le demandent (seul `MongoMarketReadModel` change).
+- **Airflow partagé, DAG livré par image** (2026-12-09) : git-sync refusé (tout
+  commit de la branche suivie part en production sans validation) ; copie
+  manuelle dans l'image d'item_scrapper abandonnée (couplage des releases).
+  Image de DAG fixée par digest dans le déploiement d'Airflow ; elle embarque
+  le digest du pipeline, pour qu'un seul geste déploie ou annule les deux.
 - Les index du backend sont créés sans bloquer le démarrage (différence
   voulue avec item_scrapper) : l'index texte sur tout le stock dépasserait le
   délai de la sonde de vivacité.
