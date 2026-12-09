@@ -1,4 +1,4 @@
-"""Balayage quotidien des offres France Travail, puis purge du brut ancien.
+"""Balayage quotidien des offres France Travail, normalisation, puis purge du brut ancien.
 
 Ce fichier est fait pour l'Airflow **existant** de item_scrapper, dont l'image
 intègre ses DAGs (pas de volume de DAGs en k8s) : il faut le copier dans
@@ -16,6 +16,10 @@ item_scrapper dans tous ses Pods : ici les Pods ne reçoivent que
   relancer une fois rattrape une panne passagère de l'API.
 - `max_active_runs=1` : deux balayages simultanés se disputeraient le débit
   autorisé de l'application francetravail.io.
+- la normalisation suit le balayage **même s'il a échoué** (`all_done`) : les
+  offres déjà écrites sont valides, et elle ne traite que les offres nouvelles
+  ou actualisées. 1 h de délai : quelques minutes d'ordinaire, davantage la
+  nuit où `NORMALIZATION_VERSION` change et où tout le stock est recalculé.
 """
 import os
 from datetime import timedelta
@@ -23,6 +27,7 @@ from datetime import timedelta
 import pendulum
 from airflow import DAG
 from airflow.providers.cncf.kubernetes.operators.pod import KubernetesPodOperator
+from airflow.utils.trigger_rule import TriggerRule
 from kubernetes.client import models as k8s
 
 IMAGE = os.environ.get("JOB_MARKET_PIPELINE_IMAGE", "ghcr.io/YOUR_GITHUB_USERNAME/job_market_view-pipeline:main")
@@ -30,7 +35,7 @@ NAMESPACE = os.environ.get("AIRFLOW_K8S_NAMESPACE", "price-tracker")
 SECRET_NAME = "job-market-secrets"
 
 
-def pipeline_task(task_id: str, module: str, timeout: timedelta) -> KubernetesPodOperator:
+def pipeline_task(task_id: str, module: str, timeout: timedelta, **kwargs) -> KubernetesPodOperator:
     return KubernetesPodOperator(
         task_id=task_id,
         name=f"job-market-{task_id.replace('_', '-')}",
@@ -45,12 +50,13 @@ def pipeline_task(task_id: str, module: str, timeout: timedelta) -> KubernetesPo
         get_logs=True,
         in_cluster=True,
         execution_timeout=timeout,
+        **kwargs,
     )
 
 
 with DAG(
     dag_id="job_market_full_scan",
-    description="France Travail : balayage complet des offres -> offers, puis purge de offers_raw",
+    description="France Travail : balayage complet des offres -> offers, normalisation, purge de offers_raw",
     default_args={"owner": "airflow", "retries": 1, "retry_delay": timedelta(minutes=30)},
     schedule="30 2 * * *",
     start_date=pendulum.datetime(2026, 12, 1, tz="Europe/Paris"),
@@ -59,5 +65,9 @@ with DAG(
     tags=["job-market", "france-travail"],
 ) as dag:
     full_scan = pipeline_task("full_scan", "src.collect.full_scan", timedelta(hours=2))
+    normalize = pipeline_task(
+        "normalize", "src.refine.normalize", timedelta(hours=1), trigger_rule=TriggerRule.ALL_DONE
+    )
     purge_raw = pipeline_task("purge_raw", "src.maintenance.purge_raw", timedelta(minutes=15))
+    full_scan >> normalize
     full_scan >> purge_raw
