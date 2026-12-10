@@ -2,7 +2,7 @@
 
 - `offers_raw` garde une version par couple (offre, `dateActualisation`) : une
   offre relue sans changement n'ajoute rien. C'est la couche « brute », d'où
-  l'on peut tout recalculer ; elle est purgée après `RAW_RETENTION_DAYS`
+  l'on peut tout recalculer ; elle est purgée après `RAW_RETENTION_DAYS`, 14 jours
   (cf. maintenance/purge_raw).
 - `offers` garde une ligne par offre : la dernière version lue, et les dates
   qui font l'historique (`firstSeenAt`, `lastSeenAt`, `closedAt`).
@@ -10,11 +10,28 @@
 `seen_at` est l'heure de **début** du balayage, la même pour toutes les offres
 qu'il lit : la fermeture des offres disparues compare `lastSeenAt` aux débuts
 de balayage (cf. close_offers).
+
+Les deux collections sont créées explicitement en compression zstd
+(`ensure_collections`), avant toute écriture : le compresseur d'une collection
+ne se choisit qu'à sa création, et une création implicite (upsert,
+create_index) prendrait le défaut de WiredTiger, snappy.
 """
 from datetime import datetime
 
 from pymongo import ASCENDING, UpdateOne
 from pymongo.database import Database
+from pymongo.errors import CollectionInvalid, OperationFailure
+
+# Compression des blocs de `offers` et `offers_raw`. Origine : mesure sur la
+# base de production (2026-12-10, MongoDB 7.0) après recopie de snappy (défaut)
+# vers zstd — `offers` 1 212 → 414 Mo, `offers_raw` 717 → 351 Mo, soit 2 à 3
+# fois moins de disque, pour un coût CPU négligeable à ce débit d'écriture.
+ZSTD_STORAGE_ENGINE = {"wiredTiger": {"configString": "block_compressor=zstd"}}
+COMPRESSED_COLLECTIONS = ("offers", "offers_raw")
+
+# Code Mongo renvoyé quand une autre connexion (le backend, au démarrage) a
+# créé la collection entre notre vérification et notre création.
+NAMESPACE_EXISTS = 48
 
 # Champs retirés avant tout stockage. `contact` porte le nom, le téléphone ou
 # l'e-mail d'un recruteur : donnée personnelle sans usage pour des statistiques.
@@ -72,6 +89,26 @@ def _offer_upsert(offer: dict, scan_id: str, seen_at: datetime) -> UpdateOne:
         },
         upsert=True,
     )
+
+
+def ensure_collections(db: Database) -> None:
+    """Crée `offers` et `offers_raw` en zstd si elles n'existent pas.
+
+    Une collection existante est laissée telle quelle : ni recréée ni
+    convertie (la conversion d'une base existante est une opération manuelle,
+    cf. pipeline/README.md, « Compression zstd »).
+    """
+    existing = set(db.list_collection_names())
+    for name in COMPRESSED_COLLECTIONS:
+        if name in existing:
+            continue
+        try:
+            db.create_collection(name, storageEngine=ZSTD_STORAGE_ENGINE)
+        except CollectionInvalid:
+            pass  # créée entre-temps, vue par le pilote
+        except OperationFailure as error:
+            if error.code != NAMESPACE_EXISTS:
+                raise
 
 
 def ensure_indexes(db: Database) -> None:

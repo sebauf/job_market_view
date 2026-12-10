@@ -9,6 +9,12 @@ import { CreateIndexesOptions, Db, IndexSpecification, MongoServerError } from '
  * Ceux-ci servent les tris et filtres des écrans.
  *
  * createIndex est idempotent tant que la spec ne change pas.
+ *
+ * Attention : createIndex sur une collection absente la **crée**, avec le
+ * compresseur par défaut de WiredTiger (snappy), et ce choix ne se change plus
+ * ensuite. Si le backend démarre avant le premier balayage, c'est lui qui crée
+ * `offers` : il le fait donc d'abord explicitement en zstd
+ * (`ensureCompressedCollections`), comme le pipeline.
  */
 interface IndexDefinition {
   collection: string;
@@ -68,8 +74,44 @@ export const REQUIRED_INDEXES: readonly IndexDefinition[] = [
   },
 ];
 
-/** Crée les index manquants. Renvoie les noms de ceux effectivement créés. */
+/**
+ * Compression des collections d'offres, **copie** de `ZSTD_STORAGE_ENGINE`
+ * (pipeline/src/collect/store.py, qui en donne l'origine : mesure de la base
+ * de production, 2 à 3 fois moins de disque que snappy). À garder alignées.
+ */
+export const ZSTD_STORAGE_ENGINE = { wiredTiger: { configString: 'block_compressor=zstd' } } as const;
+
+/** Collections d'offres sur lesquelles le backend crée des index. */
+export const COMPRESSED_COLLECTIONS: readonly string[] = ['offers'];
+
+/** Code Mongo d'une collection déjà existante (créée entre-temps par le pipeline). */
+const NAMESPACE_EXISTS = 48;
+
+/**
+ * Crée en zstd les collections d'offres absentes ; une collection existante
+ * est laissée telle quelle (ni recréée ni convertie). Renvoie les noms créés.
+ */
+export async function ensureCompressedCollections(db: Db): Promise<string[]> {
+  const created: string[] = [];
+  for (const name of COMPRESSED_COLLECTIONS) {
+    const existing = await db.listCollections({ name }, { nameOnly: true }).toArray();
+    if (existing.length > 0) continue;
+    try {
+      await db.createCollection(name, { storageEngine: ZSTD_STORAGE_ENGINE });
+      created.push(name);
+    } catch (error) {
+      if (!(error instanceof MongoServerError && error.code === NAMESPACE_EXISTS)) throw error;
+    }
+  }
+  return created;
+}
+
+/**
+ * Crée les collections d'offres en zstd si besoin, puis les index manquants.
+ * Renvoie les noms des index effectivement créés.
+ */
 export async function ensureIndexes(db: Db): Promise<string[]> {
+  await ensureCompressedCollections(db);
   const created: string[] = [];
   for (const index of REQUIRED_INDEXES) {
     if (await indexExists(db, index.collection, index.name)) continue;
@@ -84,8 +126,8 @@ const NAMESPACE_NOT_FOUND = 26;
 
 /**
  * `indexExists` lève `NamespaceNotFound` sur une collection qui n'existe pas
- * encore (base neuve, avant le premier balayage). Ce n'est pas une erreur :
- * `createIndex` créera la collection avec l'index.
+ * encore. Ce n'est pas une erreur : `createIndex` créera la collection avec
+ * l'index (les collections d'offres, elles, existent déjà à ce stade).
  */
 async function indexExists(db: Db, collection: string, name: string): Promise<boolean> {
   try {

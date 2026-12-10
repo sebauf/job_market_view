@@ -14,7 +14,27 @@ API_DATE_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 
 
 @pytest.fixture
-def db():
+def created_collection_options(monkeypatch) -> dict[str, dict]:
+    """Options passées à `create_collection`, par nom de collection.
+
+    mongomock refuse toute option de création (`NotImplementedError`), dont
+    `storageEngine` : on l'accepte ici sans l'appliquer et on la garde pour
+    que les tests vérifient ce que le pipeline demande au serveur.
+    """
+    options: dict[str, dict] = {}
+    original = mongomock.database.Database.create_collection
+
+    def create_collection(self, name, **kwargs):
+        collection = original(self, name)  # lève CollectionInvalid si elle existe, comme pymongo
+        options[name] = kwargs
+        return collection
+
+    monkeypatch.setattr(mongomock.database.Database, "create_collection", create_collection)
+    return options
+
+
+@pytest.fixture
+def db(created_collection_options):
     """Base mongomock vide, remplacée à chaque test."""
     return mongomock.MongoClient()["job_market"]
 

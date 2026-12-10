@@ -12,7 +12,7 @@ cp .env.example .env                 # MONGODB_URI, FT_CLIENT_ID, FT_CLIENT_SECR
 .venv/bin/python -m src.collect.full_scan       # balayage complet (code 1 si incomplet)
 .venv/bin/python -m src.refine.normalize        # normalisation lieu / contrat / salaire (incrémentale)
 .venv/bin/python -m src.aggregate.market_stats  # photographie du jour par métier et département
-.venv/bin/python -m src.maintenance.purge_raw   # purge du brut > 30 jours (supprime des données)
+.venv/bin/python -m src.maintenance.purge_raw   # purge du brut > 14 jours (supprime des données)
 .venv/bin/python -m pytest                      # tests : ni réseau ni base
 ```
 
@@ -57,6 +57,68 @@ fonctions pures :
   de libellé chez France Travail.
 - Seuils à tenir à jour : `MINIMUM_HOURLY_WAGE` (SMIC, à chaque
   revalorisation) dans `salary.py`.
+
+## Stockage : compression zstd et rétention du brut
+
+`offers` et `offers_raw` sont compressées en **zstd** au lieu de snappy, le
+défaut de WiredTiger. Mesure sur une base réelle (MongoDB 7.0, décembre
+2026) : `offers` 1 212 → 414 Mo, `offers_raw` 717 → 351 Mo, soit 2 à 3 fois
+moins de disque, pour un surcoût CPU négligeable à ce débit d'écriture.
+
+- Le compresseur d'une collection se choisit **à sa création** et ne se change
+  plus. Une création implicite (premier upsert, `create_index`) donnerait du
+  snappy : le balayage appelle donc `ensure_collections`
+  (`src/collect/store.py`) avant `ensure_indexes` et avant toute écriture, et
+  le backend fait de même au démarrage pour `offers`
+  (`backend/src/shared/infrastructure/mongo/indexes.ts`, réglage copié, à
+  garder aligné). Une collection existante n'est jamais recréée ni convertie.
+- `offers_raw` est purgée au-delà de **14 jours** (`RAW_RETENTION_DAYS`,
+  `src/maintenance/purge_raw.py`) : le brut ne sert qu'à recalculer la
+  normalisation après un changement de règle, et deux semaines y suffisent.
+  Le plafond du brut passe d'environ 2 Go à environ 1 Go non compressé.
+- `market_stats_daily` et `ingestion_runs`, petites, gardent le défaut.
+
+### Convertir une base existante (snappy → zstd)
+
+À faire à la main, **hors du créneau du DAG** (02:30 heure de Paris, et la
+durée du balayage) et backend arrêté ou toléré en lecture seule, collection
+par collection, dans `mongosh` sur la base `job_market`. Exemple pour
+`offers` (même chose pour `offers_raw`) :
+
+```javascript
+// 1. Collection cible en zstd.
+db.createCollection("offers_zstd", {
+  storageEngine: { wiredTiger: { configString: "block_compressor=zstd" } },
+});
+
+// 2. Copie (côté serveur, sans transiter par le client).
+db.offers.aggregate([{ $merge: { into: "offers_zstd" } }]);
+
+// 3. Mêmes index que l'original, sauf _id. L'index texte se recrée depuis
+//    ses `weights` (sa clé ne contient que _fts / _ftsx).
+db.offers.getIndexes().filter((i) => i.name !== "_id_").forEach((i) => {
+  const { key, v, ns, textIndexVersion, ...options } = i;
+  const keys = i.weights
+    ? Object.fromEntries(Object.keys(i.weights).map((field) => [field, "text"]))
+    : key;
+  db.offers_zstd.createIndex(keys, options);
+});
+
+// 4. Vérifier : mêmes comptes, mêmes noms d'index, compresseur zstd.
+db.offers.countDocuments() === db.offers_zstd.countDocuments();
+db.offers_zstd.getIndexes().map((i) => i.name);
+db.offers_zstd.stats().wiredTiger.creationString.match(/block_compressor=\w+/)[0];
+
+// 5. Bascule : l'ancienne est gardée sous un autre nom le temps de vérifier.
+db.offers.renameCollection("offers_snappy");
+db.offers_zstd.renameCollection("offers");
+
+// 6. Après vérification (balayage suivant réussi, écrans corrects) :
+db.offers_snappy.drop();
+```
+
+Si les comptes diffèrent (écriture pendant la copie), supprimer
+`offers_zstd` et recommencer dans un créneau calme.
 
 ## Statistiques quotidiennes (`src/aggregate/`)
 
