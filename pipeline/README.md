@@ -119,7 +119,8 @@ Une offre sans code ROME ou sans département précis compte dans la case
   statistiques, tournent en parallèle de la purge) : créée au démarrage du scheduler d'item_scrapper.
   Sans elle, les tâches resteraient « scheduled » indéfiniment.
 - Secret `job-market-secrets` dans le namespace `price-tracker` :
-  `k8s/base/secrets.env.example` → `secrets.env`, puis `kubectl apply -k k8s/base`.
+  écrit et appliqué par `k8s/install.sh` (à défaut : `k8s/base/secrets.env.example`
+  → `secrets.env`, puis `kubectl apply -k`).
 - Le DAG `job_market_full_scan` naît en pause, comme tous les nouveaux DAGs.
 - Hors cluster (essai local), sans `pipeline_image.txt`, le DAG lit
   `JOB_MARKET_PIPELINE_IMAGE`, sinon le tag `main`.

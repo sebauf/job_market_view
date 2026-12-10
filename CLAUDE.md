@@ -82,12 +82,24 @@ npm run gen:api                            # régénère src/lib/api-types.ts de
 ### Kubernetes
 
 ```bash
-cp k8s/base/secrets.env.example k8s/base/secrets.env   # puis renseigner
-kubectl apply -k k8s/base                              # backend, frontend, Ingress, Secret
+./k8s/install.sh                 # interactif : backend, frontend, Ingress, Secret
+./k8s/install.sh -y --restart    # mise à jour après un build CI, réponses mémorisées
+./k8s/install.sh --dry-run       # écrit secrets.env et l'overlay, n'applique rien
+k8s/tests/install_test.sh        # tests du script, faux kubectl (kubectl réel requis pour le rendu)
 ```
 
-Remplacer avant le premier déploiement `REPLACE_GITHUB_OWNER` (kustomization)
-et `REPLACE_DOMAIN` (Ingress du frontend, `AUTH_URL`).
+`install.sh` exige un item_scrapper déjà installé (namespace `price-tracker`,
+Service `mongodb`, Deployment `airflow-scheduler`, Secret
+`price-tracker-secrets`) et s'arrête sinon ; il n'y modifie rien. Il lit dans
+ce Secret le compte root Mongo (→ `MONGODB_URI`, base `job_market`, mot de
+passe encodé) et propose son client OAuth Google et sa liste blanche ; génère
+`AUTH_SECRET` / `BACKEND_AUTH_SECRET` propres à l'application ; dérive
+`AUTH_URL` du domaine ; propose cert-manager s'il trouve un `ClusterIssuer`.
+Il écrit `k8s/install.conf` (réponses, sans secret), `k8s/base/secrets.env`
+et l'overlay `k8s/overlays/local/` (tous ignorés par git), puis l'applique.
+Pour le DAG, il affiche seulement le digest monté dans le scheduler (à changer
+via `k8s/install.sh` d'item_scrapper) et propose de sortir
+`job_market_full_scan` de pause.
 
 Détail du balayage, de la fermeture des offres et du déploiement :
 `pipeline/README.md`. DAG Airflow : `airflow/dags/job_market_dag.py`, livré à
@@ -100,7 +112,7 @@ l'Airflow d'item_scrapper par l'image de DAG (section suivante).
 | `pipeline.yml` | `pipeline/**`, `airflow/**` (PR, push `main`, tag `v*.*.*`, manuel) | tests du pipeline + chargement du DAG avec Airflow 2.10.4 (Python 3.12, version de l'image d'item_scrapper), puis image du pipeline, puis image de DAG qui embarque le digest de la première |
 | `backend.yml`, `frontend.yml` | PR, push `main`, tag `v*.*.*`, manuel | tests + typecheck, puis image via `docker-image.yml` |
 | `docker-image.yml` | appelé seulement (`workflow_call`) | PR : build sans push ; sinon build + push GHCR, tags `main`, `sha-<7>`, semver ; sortie `ref` = `nom@sha256:…` |
-| `k8s.yml` | `k8s/**` | `kubectl kustomize` + `kubeconform -strict` |
+| `k8s.yml` | `k8s/**` | `kubectl kustomize` + `kubeconform -strict`, `shellcheck` et tests de `install.sh` |
 
 Images : `ghcr.io/<owner>/job_market_view-{pipeline,dags,backend,frontend}`.
 Aucun secret de dépôt : la publication utilise le `GITHUB_TOKEN` du run.

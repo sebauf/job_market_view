@@ -56,3 +56,12 @@ jobs:
       # `readinessProbe` passerait sinon sans bruit, la sonde serait ignorée).
       - name: Validate
         run: kubeconform -strict -summary rendered.yaml
+
+      # install.sh ne s'exécute que sur le vrai cluster : on l'analyse
+      # (shellcheck, préinstallé sur ubuntu-latest), puis on le joue contre un
+      # faux kubectl ; l'overlay qu'il écrit est rendu et validé comme ci-dessus.
+      - name: Shellcheck install.sh
+        run: shellcheck k8s/install.sh k8s/tests/install_test.sh k8s/tests/fake-kubectl
+
+      - name: Test install.sh
+        run: k8s/tests/install_test.sh

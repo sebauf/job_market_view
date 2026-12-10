@@ -234,3 +234,6 @@ __marimo__/
 
 # Secrets Kubernetes et identifiants France Travail : jamais commités (dépôt public).
 k8s/**/secrets.env
+# Réponses et overlay générés par k8s/install.sh (propres au cluster).
+k8s/install.conf
+k8s/overlays/local/
