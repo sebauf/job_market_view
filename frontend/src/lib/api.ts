@@ -36,6 +36,10 @@ export type SalaryTrendPoint = Schemas['SalaryTrendPointResponse'];
 export type RegionBreakdown = Schemas['RegionBreakdownResponse'];
 export type RegionRow = Schemas['RegionResponse'];
 export type MarketFilters = Schemas['MarketFiltersResponse'];
+export type JobTree = Schemas['JobTreeResponse'];
+export type JobTreeGrandDomain = Schemas['JobTreeGrandDomainResponse'];
+export type JobTreeDomain = Schemas['JobTreeDomainResponse'];
+export type JobTreeJob = Schemas['JobTreeJobResponse'];
 export type DailyFigures = Schemas['DailyFiguresResponse'];
 export type DailySnapshot = Schemas['DailySnapshotResponse'];
 export type DepartementBreakdown = Schemas['DepartementBreakdownResponse'];
@@ -136,6 +140,11 @@ export function getRegions(params: { rome?: string | null } = {}): Promise<Regio
 
 export function getFilters(): Promise<MarketFilters> {
   return request('/market/filters');
+}
+
+/** Grands domaines > domaines > métiers qui ont des offres ouvertes (filtre par métier). */
+export function getJobTree(): Promise<JobTree> {
+  return request('/market/job-tree');
 }
 
 /** Périmètre de la photographie quotidienne : métier, département, les deux ou aucun. */

@@ -1,7 +1,15 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString } from 'class-validator';
 import { CONTRACT_CATEGORIES } from 'src/shared/domain/contract-category';
-import { DEFAULT_PAGE_SIZE, MAX_PAGE, MAX_PAGE_SIZE, MAX_QUERY_LENGTH, OfferSearchInput } from '../../domain/offer-search';
+import {
+  DEFAULT_PAGE_SIZE,
+  MAX_PAGE,
+  MAX_PAGE_SIZE,
+  MAX_QUERY_LENGTH,
+  MAX_ROME_SELECTIONS,
+  MAX_SALARY_BOUND,
+  OfferSearchInput,
+} from '../../domain/offer-search';
 
 /**
  * Paramètres de la recherche d'offres. Comme dans item_scrapper, on ne
@@ -16,7 +24,12 @@ export class OfferSearchQueryDto implements OfferSearchInput {
   @IsString()
   q?: string;
 
-  @ApiPropertyOptional({ description: 'Code métier ROME', example: 'K2304' })
+  @ApiPropertyOptional({
+    description:
+      `Codes ROME séparés par des virgules, au plus ${MAX_ROME_SELECTIONS} : grand domaine (K), ` +
+      'domaine professionnel (K23) ou métier (K2304). Une offre est retenue si son métier appartient à l’un d’eux.',
+    example: 'K23,M1805',
+  })
   @IsOptional()
   @IsString()
   rome?: string;
@@ -30,6 +43,24 @@ export class OfferSearchQueryDto implements OfferSearchInput {
   @IsOptional()
   @IsString()
   contract?: string;
+
+  @ApiPropertyOptional({
+    description:
+      `Borne basse du salaire, en euros brut annuel temps plein (0 à ${MAX_SALARY_BOUND}). ` +
+      'Retient les offres dont la fourchette chevauche celle demandée, à salaire exploitable seulement.',
+    example: '30000',
+  })
+  @IsOptional()
+  @IsString()
+  salaryMin?: string;
+
+  @ApiPropertyOptional({
+    description: `Borne haute du salaire, en euros brut annuel temps plein (0 à ${MAX_SALARY_BOUND}).`,
+    example: '45000',
+  })
+  @IsOptional()
+  @IsString()
+  salaryMax?: string;
 
   @ApiPropertyOptional({ description: `Page, de 1 à ${MAX_PAGE}`, default: '1' })
   @IsOptional()

@@ -33,3 +33,11 @@ export function publishableMedian(median: number | null, sampleSize: number): nu
   if (median === null || sampleSize < MIN_SALARY_SAMPLE) return null;
   return Math.round(median);
 }
+
+/**
+ * Paliers proposés par le filtre de salaire des offres, en euros brut annuel
+ * temps plein. Pas de 5 000 € jusqu'à 50 000 € (là où se trouve l'essentiel
+ * des offres, autour du SMIC annuel d'environ 21 600 €), puis de 10 000 €.
+ * Choix d'ergonomie : le backend accepte toute valeur entière.
+ */
+export const SALARY_FILTER_STEPS = [20_000, 25_000, 30_000, 35_000, 40_000, 45_000, 50_000, 60_000, 70_000, 80_000] as const;

@@ -72,3 +72,67 @@ html {
     transform: translateY(0);
   }
 }
+
+/*
+ * Panneau du bas (« bottom sheet ») des filtres avancés : un élément
+ * `popover` natif, placé contre le bas de l'écran. Le navigateur le met dans
+ * la couche supérieure (au-dessus de la barre de navigation), le ferme sur
+ * « Échap » ou un toucher du fond (`::backdrop`).
+ */
+.bottom-sheet {
+  position: fixed;
+  inset: auto 0 0 0;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 48rem;
+  max-height: 85dvh;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-bottom: none;
+  border-radius: 1.25rem 1.25rem 0 0;
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  box-shadow: 0 -8px 30px rgb(0 0 0 / 0.15);
+}
+
+.bottom-sheet:popover-open {
+  display: flex;
+  flex-direction: column;
+  animation: sheetUp 0.2s ease-out;
+}
+
+.bottom-sheet::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+@keyframes sheetUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bottom-sheet:popover-open {
+    animation: none;
+  }
+}
+
+/*
+ * Arbre des métiers (JobTreePicker) : chevron tourné quand le niveau est
+ * ouvert ; quand un niveau est coché, ses descendants sont grisés et le
+ * niveau porte « tout inclus » — retour visuel immédiat, sans JavaScript.
+ */
+.rome-tree details[open] > summary .rome-chevron {
+  transform: rotate(90deg);
+}
+
+.rome-tree summary:has(input:checked) .rome-included {
+  display: inline-block;
+}
+
+.rome-tree details:has(> summary input:checked) > .rome-children {
+  opacity: 0.45;
+}

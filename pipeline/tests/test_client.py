@@ -135,3 +135,22 @@ class TestLimiteurDeDebit:
         for _ in range(3):
             limiter.wait()
         assert sleeps == [pytest.approx(0.125), pytest.approx(0.125)]
+
+
+class TestApiRome:
+    def test_get_json_sur_l_url_de_base_donnee(self):
+        from src.france_travail.client import ROME_API_BASE_URL
+
+        session = FakeSession([FakeResponse(200, [{"code": "K23"}])])
+        tokens = TokenProvider(session, CREDENTIALS, clock=lambda: 0.0)
+        limiter = RateLimiter(1000, clock=lambda: 0.0, sleep=lambda s: None)
+        client = FranceTravailClient(session, tokens, limiter, base_url=ROME_API_BASE_URL)
+        assert client.get_json("/domaine-professionnel", {"champs": "code"}) == [{"code": "K23"}]
+        assert session.gets[0]["url"] == ROME_API_BASE_URL + "/domaine-professionnel"
+
+    def test_le_client_rome_demande_son_propre_scope(self):
+        from src.france_travail.auth import ROME_SCOPE
+        from src.france_travail.client import build_rome_client
+
+        client = build_rome_client(CREDENTIALS)
+        assert client._tokens._scope == ROME_SCOPE

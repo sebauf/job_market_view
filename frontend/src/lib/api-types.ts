@@ -147,8 +147,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Valeurs des filtres (régions, contrats) et date des données */
+        /** Valeurs des filtres (régions, contrats, paliers de salaire) et date des données */
         get: operations["MarketController_getFilters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/market/job-tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Métiers ayant des offres ouvertes : grands domaines > domaines > métiers, avec effectifs */
+        get: operations["MarketController_getJobTree"];
         put?: never;
         post?: never;
         delete?: never;
@@ -420,6 +437,44 @@ export interface components {
             dataAsOf: string | null;
             regions: components["schemas"]["RegionOptionResponse"][];
             contracts: components["schemas"]["ContractOptionResponse"][];
+            /**
+             * @description Paliers du filtre de salaire, en euros brut annuel temps plein, croissants
+             * @example [
+             *       20000,
+             *       25000,
+             *       30000
+             *     ]
+             */
+            salarySteps: number[];
+        };
+        JobTreeJobResponse: {
+            /** @example K2304 */
+            code: string;
+            /** @example Agent / Agente de tri */
+            label: string;
+            /** @example 812 */
+            openOffers: number;
+        };
+        JobTreeDomainResponse: {
+            /** @example K2304 */
+            code: string;
+            /** @example Agent / Agente de tri */
+            label: string;
+            /** @example 812 */
+            openOffers: number;
+            jobs: components["schemas"]["JobTreeJobResponse"][];
+        };
+        JobTreeGrandDomainResponse: {
+            /** @example K2304 */
+            code: string;
+            /** @example Agent / Agente de tri */
+            label: string;
+            /** @example 812 */
+            openOffers: number;
+            domains: components["schemas"]["JobTreeDomainResponse"][];
+        };
+        JobTreeResponse: {
+            grandDomains: components["schemas"]["JobTreeGrandDomainResponse"][];
         };
         AgeDistributionResponse: {
             /**
@@ -614,11 +669,15 @@ export interface operations {
             query?: {
                 /** @description Texte recherché (intitulé, métier, entreprise) */
                 q?: string;
-                /** @description Code métier ROME */
+                /** @description Codes ROME séparés par des virgules, au plus 50 : grand domaine (K), domaine professionnel (K23) ou métier (K2304). Une offre est retenue si son métier appartient à l’un d’eux. */
                 rome?: string;
                 /** @description Code de région INSEE */
                 region?: string;
                 contract?: "cdi" | "cdd" | "interim" | "seasonal" | "self_employed" | "other" | "unknown";
+                /** @description Borne basse du salaire, en euros brut annuel temps plein (0 à 300000). Retient les offres dont la fourchette chevauche celle demandée, à salaire exploitable seulement. */
+                salaryMin?: string;
+                /** @description Borne haute du salaire, en euros brut annuel temps plein (0 à 300000). */
+                salaryMax?: string;
                 /** @description Page, de 1 à 200 */
                 page?: string;
                 /** @description Offres par page, au plus 50 */
@@ -791,6 +850,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MarketFiltersResponse"];
+                };
+            };
+        };
+    };
+    MarketController_getJobTree: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobTreeResponse"];
                 };
             };
         };

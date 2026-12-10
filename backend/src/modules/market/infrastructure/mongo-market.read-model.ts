@@ -11,9 +11,11 @@ import {
   RegionStats,
   ScanDates,
 } from '../application/ports/market.read-model';
+import { RomeOfferCount, RomeReferentialNode } from '../domain/job-tree';
 import { MarketScope } from '../domain/market-scope';
 import {
   monthlySalariesPipeline,
+  openOffersByRomePipeline,
   openStockPipeline,
   regionsPipeline,
   salarySampleOf,
@@ -43,12 +45,15 @@ const FULL_SCAN = 'full_scan';
 export class MongoMarketReadModel extends MarketReadModel {
   private readonly offers: Collection;
   private readonly runs: Collection;
+  private readonly romeReferentialNodes: Collection;
   private readonly cache: TtlCache;
 
   constructor(@Inject(MONGO_DB) db: Db, @Inject(CLOCK) clock: Clock) {
     super();
     this.offers = db.collection('offers');
     this.runs = db.collection('ingestion_runs');
+    // Écrite par pipeline/src/collect/rome_referential.py ; quelques centaines de lignes.
+    this.romeReferentialNodes = db.collection('rome_referential');
     this.cache = new TtlCache(MARKET_CACHE_TTL_MS, clock);
   }
 
@@ -131,6 +136,28 @@ export class MongoMarketReadModel extends MarketReadModel {
         { projection: { 'payload.romeLibelle': 1 } },
       );
       return (offer?.payload?.romeLibelle as string | undefined) ?? null;
+    });
+  }
+
+  romeReferential(): Promise<RomeReferentialNode[]> {
+    return this.cache.get('romeReferential', async () => {
+      const rows = await this.romeReferentialNodes
+        .find({}, { projection: { _id: 0, code: 1, level: 1, label: 1 } })
+        .toArray();
+      return rows
+        .filter((row) => typeof row.code === 'string' && typeof row.label === 'string')
+        .map((row) => ({ code: row.code as string, level: row.level as RomeReferentialNode['level'], label: row.label as string }));
+    });
+  }
+
+  openOffersByRome(): Promise<RomeOfferCount[]> {
+    return this.cache.get('openOffersByRome', async () => {
+      const rows = await this.offers.aggregate(openOffersByRomePipeline()).toArray();
+      return rows.map((row) => ({
+        romeCode: String(row._id),
+        romeLabel: typeof row.romeLabel === 'string' ? row.romeLabel : null,
+        openOffers: row.openOffers as number,
+      }));
     });
   }
 }

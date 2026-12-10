@@ -15,7 +15,7 @@ npm test                           # Jest — domaine, queries, API HTTP, sans b
 
 | Route | Contenu |
 |---|---|
-| `GET /offers?q&rome&region&contract&page&pageSize` | offres **ouvertes**, les plus récentes d'abord (`q` : recherche plein texte française) |
+| `GET /offers?q&rome&region&contract&salaryMin&salaryMax&page&pageSize` | offres **ouvertes**, les plus récentes d'abord (`q` : recherche plein texte française ; `rome` : codes de tout niveau séparés par des virgules ; `salaryMin`/`salaryMax` : fourchette, cf. règles) |
 | `GET /offers/:id` | détail d'une offre, ouverte ou fermée, avec lien France Travail |
 | `GET /market/overview?rome&region` | offres ouvertes, publiées et fermées sur 7 jours, salaire médian, répartition des contrats, date des données |
 | `GET /market/jobs?region&limit` | métiers ROME classés par offres ouvertes |
@@ -25,7 +25,8 @@ npm test                           # Jest — domaine, queries, API HTTP, sans b
 | `GET /market/daily/departements?rome` | départements classés par offres ouvertes, pour un métier ou tous |
 | `GET /market/daily/jobs?departement&limit` | métiers classés par offres ouvertes, dans un département ou France entière |
 | `GET /market/daily/history?rome&departement&days` | évolution jour par jour d'un périmètre (90 jours par défaut, 400 au plus) |
-| `GET /market/filters` | régions et contrats proposés dans les filtres, date des données |
+| `GET /market/filters` | régions, contrats et paliers de salaire proposés dans les filtres, date des données |
+| `GET /market/job-tree` | arbre grands domaines > domaines > métiers des offres ouvertes, avec effectifs (filtre par métier) |
 | `GET /health/live`, `/health/ready` | sondes Kubernetes (publiques) |
 
 Paramètre inconnu ou mal formé → 400 avec un `code` stable (`INVALID_ROME_CODE`,
@@ -47,6 +48,21 @@ Paramètre inconnu ou mal formé → 400 avec un `code` stable (`INVALID_ROME_CO
   `beforeCollection` (seules les offres encore en ligne à ce moment-là y
   figurent).
 - **Date des données** (`dataAsOf`) : début du dernier balayage complet.
+- **Filtre par métier** (`rome`) : jusqu'à 50 codes (`MAX_ROME_SELECTIONS`),
+  chacun grand domaine (`K`), domaine professionnel (`K23`) ou métier
+  (`K2304`). Un code est le préfixe des métiers qu'il contient : `K23` retient
+  `K2301`…`K2399` (expression ancrée `/^K23/`, servie par l'index sur
+  `payload.romeCode`). Les codes se combinent en OU.
+- **Filtre de salaire** (`salaryMin`, `salaryMax`, euros brut annuel temps
+  plein, bornes facultatives) : une offre est retenue si sa fourchette
+  **chevauche** celle demandée (`max offre ≥ salaryMin` et
+  `min offre ≤ salaryMax`). Dès qu'une borne est posée, seules les offres au
+  salaire exploitable (mêmes exclusions que les médianes) restent. Paliers
+  proposés par l'app : `SALARY_FILTER_STEPS` (`salary-policy.ts`).
+- **Arbre des métiers** (`/market/job-tree`) : hiérarchie tirée du code ROME,
+  libellés de `rome_referential` (recopié chaque nuit par le pipeline depuis
+  l'API ROME 4.0), à défaut celui des offres, à défaut le code. Seuls les
+  nœuds ayant au moins une offre ouverte figurent.
 
 ## Photographie quotidienne (`market_stats_daily`)
 

@@ -2,6 +2,7 @@ import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { CLOCK } from 'src/shared/infrastructure/clock/clock';
 import { authAs, closeApp, createTestApp, jsonOf } from 'src/testing/http';
 import { MarketReadModel } from '../application/ports/market.read-model';
+import { GetJobTreeQuery } from '../application/queries/get-job-tree.query';
 import { GetMarketFiltersQuery } from '../application/queries/get-market-filters.query';
 import { GetMarketOverviewQuery } from '../application/queries/get-market-overview.query';
 import { GetRegionsQuery } from '../application/queries/get-regions.query';
@@ -22,6 +23,7 @@ describe('Market — API', () => {
         GetSalaryTrendQuery,
         GetRegionsQuery,
         GetMarketFiltersQuery,
+        GetJobTreeQuery,
         { provide: CLOCK, useValue: () => new Date('2026-12-09T12:00:00Z') },
         { provide: MarketReadModel, useValue: new FakeMarketReadModel() },
       ],
@@ -30,7 +32,7 @@ describe('Market — API', () => {
 
   afterEach(() => closeApp(app));
 
-  it.each(['overview', 'jobs', 'salary-trend', 'regions', 'filters'])('exige un jeton sur /market/%s', async (path) => {
+  it.each(['overview', 'jobs', 'salary-trend', 'regions', 'filters', 'job-tree'])('exige un jeton sur /market/%s', async (path) => {
     expect((await app.inject({ method: 'GET', url: `/api/v1/market/${path}` })).statusCode).toBe(401);
   });
 
@@ -62,5 +64,16 @@ describe('Market — API', () => {
     const response = await app.inject({ method: 'GET', url: '/api/v1/market/regions?region=84', headers: authAs() });
 
     expect(response.statusCode).toBe(400);
+  });
+
+  it('renvoie l’arbre des métiers', async () => {
+    const response = await app.inject({ method: 'GET', url: '/api/v1/market/job-tree', headers: authAs() });
+
+    expect(response.statusCode).toBe(200);
+    const tree = jsonOf<{ grandDomains: { code: string; openOffers: number }[] }>(response);
+    expect(tree.grandDomains.map((grand) => [grand.code, grand.openOffers])).toEqual([
+      ['D', 20],
+      ['K', 80],
+    ]);
   });
 });
