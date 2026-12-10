@@ -1,25 +1,31 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ContractBars } from '@/components/ContractBars';
+import { DailyFiguresGrid } from '@/components/DailyFigures';
+import { DailyTrendChart } from '@/components/DailyTrendChart';
+import { DepartementList } from '@/components/DepartementList';
 import { RegionList } from '@/components/RegionList';
 import { SalaryTrendChart } from '@/components/SalaryTrendChart';
 import { salaryText, sampleText } from '@/components/SalaryValue';
 import { Section } from '@/components/Section';
 import { SourceNote } from '@/components/SourceNote';
 import { StatCard } from '@/components/StatCard';
-import { getOverview, getRegions, getSalaryTrend } from '@/lib/api';
-import { formatCount } from '@/lib/format';
+import { getDailyHistory, getDailySnapshot, getDepartements, getOverview, getRegions, getSalaryTrend } from '@/lib/api';
+import { formatCount, formatDay } from '@/lib/format';
 import { parseRome } from '@/lib/search-params';
 
-/** Fiche d'un métier ROME : volume, salaire, contrats, régions. */
+/** Fiche d'un métier ROME : volume, salaire, contrats, régions, puis photographie du jour par département et évolution. */
 export default async function JobPage({ params }: { params: Promise<{ rome: string }> }) {
   const rome = parseRome((await params).rome);
   if (rome === null) notFound();
 
-  const [overview, trend, regions] = await Promise.all([
+  const [overview, trend, regions, daily, history, departements] = await Promise.all([
     getOverview({ rome }),
     getSalaryTrend({ rome }),
     getRegions({ rome }),
+    getDailySnapshot({ rome }),
+    getDailyHistory({ rome }),
+    getDepartements({ rome }),
   ]);
   const days = overview.recentWindowDays;
 
@@ -52,6 +58,26 @@ export default async function JobPage({ params }: { params: Promise<{ rome: stri
           <RegionList regions={regions.regions} offersHref={(code) => `/offers?rome=${rome}&region=${code}`} />
         </Section>
       </div>
+
+      {daily.figures && daily.date !== null && (
+        <Section
+          title={`Photographie du ${formatDay(daily.date)}`}
+          subtitle="Ancienneté des offres et dispersion des salaires ; nouvelles et fermées depuis la veille"
+        >
+          <DailyFiguresGrid figures={daily.figures} scanComplete={daily.scanComplete} />
+        </Section>
+      )}
+
+      <Section title="Évolution jour par jour" subtitle={`${history.days} derniers jours de collecte`}>
+        <DailyTrendChart points={history.points} />
+      </Section>
+
+      <Section title="Par département" subtitle="Offres ouvertes ; touchez un département pour ce métier sur place">
+        <DepartementList
+          departements={departements.departements}
+          href={(code) => `/departements/${code}?rome=${rome}`}
+        />
+      </Section>
 
       <SourceNote dataAsOf={overview.dataAsOf} />
     </main>

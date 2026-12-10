@@ -157,6 +157,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/market/daily/snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chiffres du jour : offres, ancienneté, salaires (France, métier, département ou les deux) */
+        get: operations["DailyStatsController_getSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/market/daily/departements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Départements classés par offres ouvertes, pour un métier ou tous */
+        get: operations["DailyStatsController_getDepartements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/market/daily/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Métiers classés par offres ouvertes, dans un département ou France entière */
+        get: operations["DailyStatsController_getJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/market/daily/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Évolution jour par jour d’un périmètre */
+        get: operations["DailyStatsController_getHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -352,6 +420,151 @@ export interface components {
             dataAsOf: string | null;
             regions: components["schemas"]["RegionOptionResponse"][];
             contracts: components["schemas"]["ContractOptionResponse"][];
+        };
+        AgeDistributionResponse: {
+            /**
+             * @description Effectif de la distribution
+             * @example 120
+             */
+            sampleSize: number;
+            /** @example 12.5 */
+            median: number | null;
+            /** @description 1er quartile */
+            q1: number | null;
+            /** @description 3e quartile */
+            q3: number | null;
+            /** @description Part des offres en ligne depuis plus de 30 jours, entre 0 et 1 */
+            over30DaysShare: number | null;
+        };
+        DistributionResponse: {
+            /**
+             * @description Effectif de la distribution
+             * @example 120
+             */
+            sampleSize: number;
+            /** @example 12.5 */
+            median: number | null;
+            /** @description 1er quartile */
+            q1: number | null;
+            /** @description 3e quartile */
+            q3: number | null;
+        };
+        SalaryDistributionResponse: {
+            /**
+             * @description Effectif de la distribution
+             * @example 120
+             */
+            sampleSize: number;
+            /** @example 12.5 */
+            median: number | null;
+            /** @description 1er quartile */
+            q1: number | null;
+            /** @description 3e quartile */
+            q3: number | null;
+            /**
+             * @description Effectif minimal pour publier médiane et quartiles (null en dessous)
+             * @example 30
+             */
+            minSampleSize: number;
+        };
+        DailyFiguresResponse: {
+            /** @description Offres ouvertes au moment de la photographie */
+            openOffers: number;
+            /** @description Offres vues pour la première fois depuis la photographie précédente */
+            newOffers: number;
+            /** @description Offres fermées depuis la photographie précédente */
+            closedOffers: number;
+            /** @description Âge des offres ouvertes, en jours depuis leur création */
+            age: components["schemas"]["AgeDistributionResponse"];
+            /** @description Durée de vie des offres fermées, en jours */
+            lifetime: components["schemas"]["DistributionResponse"];
+            /** @description Brut annuel équivalent temps plein, en euros */
+            salary: components["schemas"]["SalaryDistributionResponse"];
+        };
+        DailySnapshotResponse: {
+            /**
+             * @description Jour de la photographie
+             * @example 2026-12-10
+             */
+            date: string | null;
+            /**
+             * Format: date-time
+             * @description Début du balayage photographié
+             */
+            asOf: string | null;
+            /** @description false : balayage incomplet ce jour-là */
+            scanComplete: boolean | null;
+            romeCode: string | null;
+            romeLabel: string | null;
+            departementCode: string | null;
+            departementName: string | null;
+            figures: components["schemas"]["DailyFiguresResponse"] | null;
+        };
+        DepartementStatsResponse: {
+            /**
+             * @description `unknown` pour les offres sans département précis
+             * @example 69
+             */
+            departementCode: string;
+            /** @example Rhône */
+            departementName: string;
+            figures: components["schemas"]["DailyFiguresResponse"];
+        };
+        DepartementBreakdownResponse: {
+            /**
+             * @description Jour de la photographie
+             * @example 2026-12-10
+             */
+            date: string | null;
+            /**
+             * Format: date-time
+             * @description Début du balayage photographié
+             */
+            asOf: string | null;
+            /** @description false : balayage incomplet ce jour-là */
+            scanComplete: boolean | null;
+            romeCode: string | null;
+            departements: components["schemas"]["DepartementStatsResponse"][];
+        };
+        DailyJobResponse: {
+            /**
+             * @description `unknown` pour les offres sans code ROME
+             * @example K2304
+             */
+            romeCode: string;
+            romeLabel: string | null;
+            figures: components["schemas"]["DailyFiguresResponse"];
+        };
+        DailyJobsResponse: {
+            /**
+             * @description Jour de la photographie
+             * @example 2026-12-10
+             */
+            date: string | null;
+            /**
+             * Format: date-time
+             * @description Début du balayage photographié
+             */
+            asOf: string | null;
+            /** @description false : balayage incomplet ce jour-là */
+            scanComplete: boolean | null;
+            departementCode: string | null;
+            /** @description Métiers présents ce jour-là, avant la limite */
+            totalJobs: number;
+            jobs: components["schemas"]["DailyJobResponse"][];
+        };
+        DailyHistoryPointResponse: {
+            /** @example 2026-12-10 */
+            date: string;
+            scanComplete: boolean;
+            figures: components["schemas"]["DailyFiguresResponse"];
+        };
+        DailyHistoryResponse: {
+            romeCode: string | null;
+            departementCode: string | null;
+            /** @example 90 */
+            days: number;
+            points: components["schemas"]["DailyHistoryPointResponse"][];
         };
     };
     responses: never;
@@ -578,6 +791,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MarketFiltersResponse"];
+                };
+            };
+        };
+    };
+    DailyStatsController_getSnapshot: {
+        parameters: {
+            query?: {
+                /** @description Code métier ROME */
+                rome?: string;
+                /** @description Code de département INSEE */
+                departement?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailySnapshotResponse"];
+                };
+            };
+        };
+    };
+    DailyStatsController_getDepartements: {
+        parameters: {
+            query?: {
+                /** @description Code métier ROME */
+                rome?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepartementBreakdownResponse"];
+                };
+            };
+        };
+    };
+    DailyStatsController_getJobs: {
+        parameters: {
+            query?: {
+                /** @description Code de département INSEE */
+                departement?: string;
+                /** @description Nombre de métiers, au plus 100 */
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyJobsResponse"];
+                };
+            };
+        };
+    };
+    DailyStatsController_getHistory: {
+        parameters: {
+            query?: {
+                /** @description Code métier ROME */
+                rome?: string;
+                /** @description Code de département INSEE */
+                departement?: string;
+                /** @description Jours de courbe, au plus 400 */
+                days?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyHistoryResponse"];
                 };
             };
         };

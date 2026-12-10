@@ -11,6 +11,7 @@ python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 cp .env.example .env                 # MONGODB_URI, FT_CLIENT_ID, FT_CLIENT_SECRET
 .venv/bin/python -m src.collect.full_scan       # balayage complet (code 1 si incomplet)
 .venv/bin/python -m src.refine.normalize        # normalisation lieu / contrat / salaire (incrémentale)
+.venv/bin/python -m src.aggregate.market_stats  # photographie du jour par métier et département
 .venv/bin/python -m src.maintenance.purge_raw   # purge du brut > 30 jours (supprime des données)
 .venv/bin/python -m pytest                      # tests : ni réseau ni base
 ```
@@ -57,6 +58,48 @@ fonctions pures :
 - Seuils à tenir à jour : `MINIMUM_HOURLY_WAGE` (SMIC, à chaque
   revalorisation) dans `salary.py`.
 
+## Statistiques quotidiennes (`src/aggregate/`)
+
+Après la normalisation, `python -m src.aggregate.market_stats` photographie le
+marché dans `market_stats_daily`, une ligne par (jour, niveau, métier,
+département). La photographie est **conservée** : l'API n'ayant pas
+d'historique, c'est elle qui permet les courbes d'évolution.
+
+| `level` | `romeCode` | `departementCode` |
+|---|---|---|
+| `national` | `None` | `None` |
+| `rome` | code ROME | `None` |
+| `departement` | `None` | code INSEE |
+| `rome_departement` | code ROME | code INSEE |
+
+Une offre sans code ROME ou sans département précis compte dans la case
+`unknown` du niveau concerné : les niveaux restent additifs.
+
+| Champ | Définition |
+|---|---|
+| `date` | jour de la photographie : début du balayage, heure de Paris |
+| `asOf` | début du balayage photographié |
+| `scanComplete` | `false` si ce balayage était incomplet (calcul fait quand même) |
+| `windowStart` | calcul de la photographie précédente (24 h avant la toute première) |
+| `openOffers` | offres ouvertes au moment du calcul |
+| `newOffers` | offres dont `firstSeenAt` tombe dans la fenêtre |
+| `closedOffers` | offres dont `closedAt` tombe dans la fenêtre |
+| `age` | âge des offres ouvertes en jours (`asOf` − `dateCreation`) : effectif, médiane, quartiles, `over30DaysShare` |
+| `lifetime` | durée de vie des offres fermées dans la fenêtre (`lastSeenAt` − `dateCreation`) |
+| `salary` | brut annuel temps plein des offres ouvertes (`salary_value.py`) : effectif, médiane, quartiles |
+
+- La fenêtre des flux part de la photographie précédente, pas de « 24 h » :
+  après un jour manqué, chaque entrée et chaque sortie est comptée une fois.
+- La durée de vie utilise `lastSeenAt` (dernière fois que l'API montrait
+  l'offre) et non `closedAt`, daté jusqu'à deux balayages plus tard.
+- Rien n'est masqué ici : le seuil de 30 offres sous lequel le backend ne
+  publie pas un salaire appartient au backend (`salary-policy.ts`).
+  L'ancienneté n'est jamais masquée.
+- Relancer le même jour remplace les lignes du jour (`delete` + `insert`).
+- Chaque passage est journalisé dans `ingestion_runs` (`kind: "market_stats"`).
+- Pas de reconstitution des jours antérieurs : la première photographie est
+  celle de la première nuit où la tâche tourne.
+
 ## Déploiement (cluster d'item_scrapper)
 
 - Image `ghcr.io/<owner>/job_market_view-pipeline`, publiée par
@@ -72,8 +115,8 @@ fonctions pures :
   GHCR), et le donner à `k8s/install.sh` d'item_scrapper (question « Digest de l'image de DAG job_market_view »).
   Le scheduler redémarre et charge la nouvelle version ; remettre l'ancien
   digest revient en arrière (DAG et pipeline ensemble).
-- Pool Airflow `job_market` (2 créneaux : la normalisation et la purge
-  tournent en parallèle) : créée au démarrage du scheduler d'item_scrapper.
+- Pool Airflow `job_market` (2 créneaux : la normalisation, puis les
+  statistiques, tournent en parallèle de la purge) : créée au démarrage du scheduler d'item_scrapper.
   Sans elle, les tâches resteraient « scheduled » indéfiniment.
 - Secret `job-market-secrets` dans le namespace `price-tracker` :
   `k8s/base/secrets.env.example` → `secrets.env`, puis `kubectl apply -k k8s/base`.

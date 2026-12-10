@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { authMock } from '@/testing/auth-mock';
 import { RedirectSignal } from '@/testing/navigation-mock';
-import { ApiError, getOffer, getOverview, getTopJobs, searchOffers } from './api';
+import { ApiError, getDailyHistory, getDepartements, getOffer, getOverview, getTopJobs, searchOffers } from './api';
 
 /** `BACKEND_URL` et `BACKEND_AUTH_SECRET` sont figés par vitest.config.ts. */
 const API = 'http://backend.test/api/v1';
@@ -34,6 +34,16 @@ describe('client de l’API', () => {
     await getTopJobs({ region: '84', limit: 10 });
 
     expect(fetchMock.mock.calls[0][0]).toBe(`${API}/market/jobs?region=84&limit=10`);
+  });
+
+  it('appelle la photographie quotidienne avec métier, département et profondeur', async () => {
+    const fetchMock = mockFetch(200, { points: [] });
+
+    await getDailyHistory({ rome: 'K2304', departement: '69', days: 30 });
+    await getDepartements({ rome: null });
+
+    expect(fetchMock.mock.calls[0][0]).toBe(`${API}/market/daily/history?rome=K2304&departement=69&days=30`);
+    expect(fetchMock.mock.calls[1][0]).toBe(`${API}/market/daily/departements`);
   });
 
   it('signe chaque appel au nom de l’utilisateur connecté, avec le secret partagé', async () => {

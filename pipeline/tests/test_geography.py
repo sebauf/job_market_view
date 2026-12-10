@@ -88,3 +88,10 @@ def test_coordonnees_en_texte_acceptees():
 @pytest.mark.parametrize(("lat", "lon"), [(0, 0), (None, 2.3), (95.0, 2.3), ("abc", "1"), (True, 1.0)])
 def test_coordonnees_invalides_ecartees(lat, lon):
     assert coordinates(lat, lon) == (None, None)
+
+
+def test_chaque_departement_d_une_region_a_un_nom():
+    from src.refine.regions import DEPARTEMENT_NAMES, DEPARTEMENT_REGION, OVERSEAS_COLLECTIVITIES
+
+    assert set(DEPARTEMENT_NAMES) == set(DEPARTEMENT_REGION) | OVERSEAS_COLLECTIVITIES
+    assert len(DEPARTEMENT_REGION) == 101

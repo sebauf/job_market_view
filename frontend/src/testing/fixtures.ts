@@ -1,4 +1,4 @@
-import type { OfferDetail, OfferSummary } from '@/lib/api';
+import type { DailyFigures, DailyHistoryPoint, OfferDetail, OfferSummary } from '@/lib/api';
 
 /** Offre de référence des tests de rendu. */
 export function anOffer(overrides: Partial<OfferSummary> = {}): OfferSummary {
@@ -36,4 +36,21 @@ export function anOfferDetail(overrides: Partial<OfferDetail> = {}): OfferDetail
     partnerUrl: null,
     ...overrides,
   };
+}
+
+/** Chiffres du jour de référence des tests de rendu. */
+export function someDailyFigures(overrides: Partial<DailyFigures> = {}): DailyFigures {
+  return {
+    openOffers: 1200,
+    newOffers: 85,
+    closedOffers: 60,
+    age: { sampleSize: 1200, median: 12.5, q1: 4, q3: 31, over30DaysShare: 0.26 },
+    lifetime: { sampleSize: 60, median: 21, q1: 9, q3: 40 },
+    salary: { sampleSize: 400, median: 28000, q1: 24000, q3: 33000, minSampleSize: 30 },
+    ...overrides,
+  };
+}
+
+export function aHistoryPoint(date: string, overrides: Partial<DailyHistoryPoint> = {}): DailyHistoryPoint {
+  return { date, scanComplete: true, figures: someDailyFigures(), ...overrides };
 }

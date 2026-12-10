@@ -49,6 +49,11 @@ Horaires et délais :
   offres déjà écrites sont valides, et elle ne traite que les offres nouvelles
   ou actualisées. 1 h de délai : quelques minutes d'ordinaire, davantage la
   nuit où `NORMALIZATION_VERSION` change et où tout le stock est recalculé.
+- les statistiques par métier et par département (`market_stats`) suivent la
+  normalisation, **même en cas d'échec** (`all_done`) : une photographie
+  manquée ne se rattrape jamais (l'API n'a pas d'historique) ; celle d'un
+  balayage incomplet porte `scanComplete: false`. 30 min de délai : une
+  lecture du stock ouvert, quelques minutes attendues.
 """
 import os
 from datetime import timedelta
@@ -113,7 +118,10 @@ def pipeline_task(task_id: str, module: str, timeout: timedelta, **kwargs) -> Ku
 
 with DAG(
     dag_id=f"{DAG_ID_PREFIX}full_scan",
-    description="France Travail : balayage complet des offres -> offers, normalisation, purge de offers_raw",
+    description=(
+        "France Travail : balayage complet des offres -> offers, normalisation, "
+        "statistiques quotidiennes par métier et département, purge de offers_raw"
+    ),
     default_args={"owner": "job_market_view", "retries": 1, "retry_delay": timedelta(minutes=30)},
     schedule="30 2 * * *",
     start_date=pendulum.datetime(2026, 12, 1, tz="Europe/Paris"),
@@ -125,6 +133,9 @@ with DAG(
     normalize = pipeline_task(
         "normalize", "src.refine.normalize", timedelta(hours=1), trigger_rule=TriggerRule.ALL_DONE
     )
+    market_stats = pipeline_task(
+        "market_stats", "src.aggregate.market_stats", timedelta(minutes=30), trigger_rule=TriggerRule.ALL_DONE
+    )
     purge_raw = pipeline_task("purge_raw", "src.maintenance.purge_raw", timedelta(minutes=15))
-    full_scan >> normalize
+    full_scan >> normalize >> market_stats
     full_scan >> purge_raw
