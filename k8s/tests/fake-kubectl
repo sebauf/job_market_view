@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Faux kubectl pour k8s/tests/install_test.sh : simule le cluster
+# d'item_scrapper et journalise chaque appel dans $FAKE_KUBECTL_LOG.
+#
+#   FAKE_MISSING      objet absent du cluster : namespace, mongodb, scheduler…
+#   FAKE_ISSUERS      noms des ClusterIssuer cert-manager (vide = aucun)
+#   FAKE_DAGS_IMAGE   image de l'init container dags-job-market (vide = aucune)
+#   FAKE_MONGO_PASSWORD  mot de passe root du Secret partagé
+set -euo pipefail
+
+printf '%s\n' "$*" >> "$FAKE_KUBECTL_LOG"
+
+missing() { [[ " ${FAKE_MISSING:-} " == *" $1 "* ]]; }
+present_unless_missing() { if missing "$1"; then exit 1; fi; exit 0; }
+
+shared_secret() {
+  case "$1" in
+    MONGO_ROOT_USERNAME) printf 'admin' ;;
+    MONGO_ROOT_PASSWORD) printf '%s' "${FAKE_MONGO_PASSWORD:-secret}" ;;
+    AUTH_GOOGLE_ID) printf 'partage.apps.googleusercontent.com' ;;
+    AUTH_GOOGLE_SECRET) printf 'secret-google-partage' ;;
+    AUTH_ALLOWED_EMAILS) printf 'moi@example.com' ;;
+  esac | base64
+}
+
+args="$*"
+args="${args#-n price-tracker }"
+case "$args" in
+  "config current-context") echo "contexte-de-test" ;;
+  "get namespace price-tracker") present_unless_missing namespace ;;
+  "get service mongodb") present_unless_missing mongodb ;;
+  "get deployment airflow-scheduler") present_unless_missing scheduler ;;
+  "get deployment airflow-scheduler -o jsonpath="*) printf '%s' "${FAKE_DAGS_IMAGE:-}" ;;
+  "get secret price-tracker-secrets") present_unless_missing shared-secret ;;
+  "get secret price-tracker-secrets -o jsonpath={.data."*)
+    key="${args#*\{.data.}"; shared_secret "${key%\}}" ;;
+  "get secret ghcr-pull-secret") present_unless_missing pull-secret ;;
+  "get clusterissuers -o "*) printf '%s' "${FAKE_ISSUERS:-}" ;;
+  "apply -k "*|"rollout "*|"exec "*) ;;
+  *) echo "fake-kubectl : appel inattendu : $*" >&2; exit 2 ;;
+esac
