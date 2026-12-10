@@ -44,7 +44,7 @@ def test_le_dag_quotidien_est_declare(dag_bag):
 
 def test_normalisation_statistiques_et_purge_suivent_le_balayage(dag_bag):
     dag = dag_bag.dags.get(DAG_ID)
-    assert set(dag.task_ids) == {"full_scan", "normalize", "market_stats", "purge_raw"}
+    assert set(dag.task_ids) == {"full_scan", "normalize", "market_stats", "purge_raw", "rome_referential"}
     assert dag.get_task("full_scan").downstream_task_ids == {"normalize", "purge_raw"}
     assert dag.get_task("normalize").downstream_task_ids == {"market_stats"}
 
@@ -121,3 +121,9 @@ def test_un_digest_reste_en_cache_un_tag_mobile_est_toujours_retelecharge():
 
     assert module.pull_policy("ghcr.io/o/p@sha256:abc") == "IfNotPresent"
     assert module.pull_policy("ghcr.io/o/p:main") == "Always"
+
+
+def test_le_referentiel_rome_ne_depend_d_aucune_autre_tache(dag_bag):
+    rome_referential = dag_bag.dags.get(DAG_ID).get_task("rome_referential")
+    assert rome_referential.upstream_task_ids == set()
+    assert rome_referential.downstream_task_ids == set()

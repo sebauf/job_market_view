@@ -135,3 +135,15 @@ export function regionsPipeline(scope: MarketScope): Document[] {
     },
   ];
 }
+
+/**
+ * Offres ouvertes par code ROME, toute la France (arbre du filtre par métier).
+ * Les offres sans code ROME sont écartées : elles n'ont pas de place dans
+ * l'arbre.
+ */
+export function openOffersByRomePipeline(): Document[] {
+  return [
+    { $match: { status: 'open', 'payload.romeCode': { $type: 'string' } } },
+    { $group: { _id: '$payload.romeCode', romeLabel: { $max: '$payload.romeLibelle' }, openOffers: { $sum: 1 } } },
+  ];
+}

@@ -17,6 +17,10 @@ REALM = "/partenaire"
 # `api_offresdemploiv2` + `o2dsoffre` : les deux scopes exigés par la
 # recherche d'offres (documentation francetravail.io de l'API v2).
 OFFERS_SCOPE = "api_offresdemploiv2 o2dsoffre"
+# `api_rome-metiersv1` + `nomenclatureRome` : les deux scopes exigés par l'API
+# ROME 4.0 Métiers. L'application francetravail.io doit y être abonnée, sinon
+# le jeton est refusé (TokenRefusedError).
+ROME_SCOPE = "api_rome-metiersv1 nomenclatureRome"
 # Marge avant expiration : un jeton qui expire entre l'envoi et la réception
 # d'un appel coûterait un 401 et une reprise.
 TOKEN_REFRESH_MARGIN_SECONDS = 60

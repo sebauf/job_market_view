@@ -6,6 +6,7 @@ import {
   RegionStats,
   ScanDates,
 } from '../application/ports/market.read-model';
+import { RomeOfferCount, RomeReferentialNode } from '../domain/job-tree';
 import { MarketScope } from '../domain/market-scope';
 
 export interface FakeMarketData {
@@ -17,6 +18,8 @@ export interface FakeMarketData {
   months: MonthStats[];
   regions: RegionStats[];
   romeLabels: Record<string, string>;
+  referential: RomeReferentialNode[];
+  romeCounts: RomeOfferCount[];
 }
 
 export function defaultMarketData(): FakeMarketData {
@@ -43,6 +46,15 @@ export function defaultMarketData(): FakeMarketData {
       { regionCode: '11', regionName: 'Île-de-France', openOffers: 90, salary: { median: 31_000, sampleSize: 70 } },
     ],
     romeLabels: { K2304: 'Agent de tri' },
+    referential: [
+      { code: 'K', level: 'grand_domaine', label: 'Services à la personne et à la collectivité' },
+      { code: 'K23', level: 'domaine', label: 'Propreté et environnement urbain' },
+      { code: 'K2304', level: 'metier', label: 'Revalorisation de produits industriels' },
+    ],
+    romeCounts: [
+      { romeCode: 'K2304', romeLabel: 'Agent de tri', openOffers: 80 },
+      { romeCode: 'D1102', romeLabel: 'Boulanger', openOffers: 20 },
+    ],
   };
 }
 
@@ -90,5 +102,13 @@ export class FakeMarketReadModel extends MarketReadModel {
 
   async romeLabel(romeCode: string): Promise<string | null> {
     return this.data.romeLabels[romeCode] ?? null;
+  }
+
+  async romeReferential(): Promise<RomeReferentialNode[]> {
+    return this.data.referential;
+  }
+
+  async openOffersByRome(): Promise<RomeOfferCount[]> {
+    return this.data.romeCounts;
   }
 }

@@ -166,4 +166,37 @@ export class MarketFiltersResponse {
 
   @ApiProperty({ type: [ContractOptionResponse] })
   contracts!: ContractOptionResponse[];
+
+  @ApiProperty({
+    type: [Number],
+    description: 'Paliers du filtre de salaire, en euros brut annuel temps plein, croissants',
+    example: [20000, 25000, 30000],
+  })
+  salarySteps!: number[];
+}
+
+export class JobTreeJobResponse {
+  @ApiProperty({ example: 'K2304' })
+  code!: string;
+
+  @ApiProperty({ example: 'Agent / Agente de tri' })
+  label!: string;
+
+  @ApiProperty({ example: 812 })
+  openOffers!: number;
+}
+
+export class JobTreeDomainResponse extends JobTreeJobResponse {
+  @ApiProperty({ type: [JobTreeJobResponse] })
+  jobs!: JobTreeJobResponse[];
+}
+
+export class JobTreeGrandDomainResponse extends JobTreeJobResponse {
+  @ApiProperty({ type: [JobTreeDomainResponse] })
+  domains!: JobTreeDomainResponse[];
+}
+
+export class JobTreeResponse {
+  @ApiProperty({ type: [JobTreeGrandDomainResponse] })
+  grandDomains!: JobTreeGrandDomainResponse[];
 }

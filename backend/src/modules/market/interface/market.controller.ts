@@ -1,5 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { GetJobTreeQuery } from '../application/queries/get-job-tree.query';
 import { GetMarketFiltersQuery } from '../application/queries/get-market-filters.query';
 import { GetMarketOverviewQuery } from '../application/queries/get-market-overview.query';
 import { GetRegionsQuery } from '../application/queries/get-regions.query';
@@ -7,6 +8,7 @@ import { GetSalaryTrendQuery } from '../application/queries/get-salary-trend.que
 import { GetTopJobsQuery } from '../application/queries/get-top-jobs.query';
 import { MarketScopeQueryDto, RegionsQueryDto, TopJobsQueryDto } from './dto/market.query';
 import {
+  JobTreeResponse,
   MarketFiltersResponse,
   MarketOverviewResponse,
   RegionBreakdownResponse,
@@ -24,6 +26,7 @@ export class MarketController {
     private readonly salaryTrend: GetSalaryTrendQuery,
     private readonly regionBreakdown: GetRegionsQuery,
     private readonly filters: GetMarketFiltersQuery,
+    private readonly jobTree: GetJobTreeQuery,
   ) {}
 
   @Get('overview')
@@ -55,9 +58,18 @@ export class MarketController {
   }
 
   @Get('filters')
-  @ApiOperation({ summary: 'Valeurs des filtres (régions, contrats) et date des données' })
+  @ApiOperation({ summary: 'Valeurs des filtres (régions, contrats, paliers de salaire) et date des données' })
   @ApiResponse({ status: 200, type: MarketFiltersResponse })
   getFilters(): Promise<MarketFiltersResponse> {
     return this.filters.execute();
+  }
+
+  @Get('job-tree')
+  @ApiOperation({
+    summary: 'Métiers ayant des offres ouvertes : grands domaines > domaines > métiers, avec effectifs',
+  })
+  @ApiResponse({ status: 200, type: JobTreeResponse })
+  getJobTree(): Promise<JobTreeResponse> {
+    return this.jobTree.execute();
   }
 }

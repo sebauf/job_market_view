@@ -117,5 +117,7 @@ describe('GetMarketFiltersQuery', () => {
     ]);
     expect(filters.contracts[0]).toEqual({ category: 'cdi', label: 'CDI' });
     expect(filters.dataAsOf).toBe('2026-12-09T02:00:00.000Z');
+    expect(filters.salarySteps[0]).toBe(20_000);
+    expect(filters.salarySteps).toEqual([...filters.salarySteps].sort((a, b) => a - b));
   });
 });

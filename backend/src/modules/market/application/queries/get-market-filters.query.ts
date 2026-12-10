@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { CONTRACT_CATEGORIES, CONTRACT_CATEGORY_LABELS } from 'src/shared/domain/contract-category';
 import { MarketScope } from '../../domain/market-scope';
+import { SALARY_FILTER_STEPS } from '../../domain/salary-policy';
 import { MarketReadModel } from '../ports/market.read-model';
 import { isoOrNull } from './market.views';
 
@@ -9,6 +10,8 @@ export interface MarketFilters {
   /** Régions qui ont au moins une offre ouverte, par ordre alphabétique. */
   regions: { code: string; name: string }[];
   contracts: { category: string; label: string }[];
+  /** Paliers du filtre de salaire (euros brut annuel temps plein), croissants. */
+  salarySteps: number[];
 }
 
 /**
@@ -28,6 +31,7 @@ export class GetMarketFiltersQuery {
         .map((region) => ({ code: region.regionCode, name: region.regionName ?? region.regionCode }))
         .sort((a, b) => a.name.localeCompare(b.name, 'fr')),
       contracts: CONTRACT_CATEGORIES.map((category) => ({ category, label: CONTRACT_CATEGORY_LABELS[category] })),
+      salarySteps: [...SALARY_FILTER_STEPS],
     };
   }
 }

@@ -1,4 +1,4 @@
-"""Balayage quotidien des offres France Travail, normalisation, puis purge du brut de plus de 14 jours.
+"""Balayage quotidien des offres France Travail, normalisation, statistiques, purge du brut, référentiel ROME.
 
 Ce fichier tourne dans l'Airflow **partagé** hébergé par item_scrapper, sans
 y être recopié : la CI de ce dépôt le publie dans une petite « image de DAG »
@@ -54,6 +54,11 @@ Horaires et délais :
   manquée ne se rattrape jamais (l'API n'a pas d'historique) ; celle d'un
   balayage incomplet porte `scanComplete: false`. 30 min de délai : une
   lecture du stock ouvert, quelques minutes attendues.
+- le référentiel ROME (`rome_referential` : libellés des grands domaines,
+  domaines et métiers, pour le filtre par métier de l'app) est relu chaque
+  nuit, **indépendamment** du balayage : un seul appel à l'API ROME, sur son
+  propre jeton et son propre débit ; un échec laisse en place la copie de la
+  veille. 10 min de délai : quelques secondes attendues.
 """
 import os
 from datetime import timedelta
@@ -120,7 +125,8 @@ with DAG(
     dag_id=f"{DAG_ID_PREFIX}full_scan",
     description=(
         "France Travail : balayage complet des offres -> offers, normalisation, "
-        "statistiques quotidiennes par métier et département, purge de offers_raw > 14 jours"
+        "statistiques quotidiennes par métier et département, purge de offers_raw > 14 jours, "
+        "référentiel ROME -> rome_referential"
     ),
     default_args={"owner": "job_market_view", "retries": 1, "retry_delay": timedelta(minutes=30)},
     schedule="30 2 * * *",
@@ -137,5 +143,6 @@ with DAG(
         "market_stats", "src.aggregate.market_stats", timedelta(minutes=30), trigger_rule=TriggerRule.ALL_DONE
     )
     purge_raw = pipeline_task("purge_raw", "src.maintenance.purge_raw", timedelta(minutes=15))
+    rome_referential = pipeline_task("rome_referential", "src.collect.rome_referential", timedelta(minutes=10))
     full_scan >> normalize >> market_stats
     full_scan >> purge_raw

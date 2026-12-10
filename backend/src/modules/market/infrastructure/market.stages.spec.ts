@@ -1,5 +1,12 @@
 import { MarketScope } from '../domain/market-scope';
-import { monthlySalariesPipeline, openStockPipeline, salarySampleOf, scopeMatch, topJobsPipeline } from './market.stages';
+import {
+  monthlySalariesPipeline,
+  openOffersByRomePipeline,
+  openStockPipeline,
+  salarySampleOf,
+  scopeMatch,
+  topJobsPipeline,
+} from './market.stages';
 
 describe('briques des agrégations du marché', () => {
   it('filtre le périmètre sur les champs écrits par le pipeline', () => {
@@ -38,5 +45,14 @@ describe('briques des agrégations du marché', () => {
   it('lit un échantillon absent comme vide', () => {
     expect(salarySampleOf({})).toEqual({ median: null, sampleSize: 0 });
     expect(salarySampleOf({ salaryMedian: 25_000, salarySampleSize: 31 })).toEqual({ median: 25_000, sampleSize: 31 });
+  });
+});
+
+describe('openOffersByRomePipeline', () => {
+  it('compte les offres ouvertes qui ont un code ROME, par code', () => {
+    expect(openOffersByRomePipeline()).toEqual([
+      { $match: { status: 'open', 'payload.romeCode': { $type: 'string' } } },
+      { $group: { _id: '$payload.romeCode', romeLabel: { $max: '$payload.romeLibelle' }, openOffers: { $sum: 1 } } },
+    ]);
   });
 });

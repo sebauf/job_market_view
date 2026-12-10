@@ -2,6 +2,7 @@ import { contractCategoryLabel, parseContractCategory } from './contract-categor
 import { DepartementCode } from './departement-code';
 import { RegionCode } from './region-code';
 import { RomeCode } from './rome-code';
+import { RomeNodeCode } from './rome-node-code';
 
 describe('RomeCode', () => {
   it('normalise la casse et les espaces', () => {
@@ -45,5 +46,24 @@ describe('catégorie de contrat', () => {
   it('rend telle quelle une catégorie inconnue lue en base', () => {
     expect(contractCategoryLabel('seasonal')).toBe('Saisonnier');
     expect(contractCategoryLabel('nouvelle')).toBe('nouvelle');
+  });
+});
+
+describe('RomeNodeCode', () => {
+  it.each([
+    ['k', 'K', 'grand_domaine'],
+    [' K23 ', 'K23', 'domaine'],
+    ['k2304', 'K2304', 'metier'],
+  ])('reconnaît %p comme %p (%s)', (raw, value, level) => {
+    expect(RomeNodeCode.create(raw)).toMatchObject({ value, level });
+  });
+
+  it.each([['K2'], ['K230'], ['Z23'], ['K23045'], [''], [null]])('refuse %p', (raw) => {
+    expect(() => RomeNodeCode.create(raw)).toThrow(/Code ROME invalide/);
+  });
+
+  it('contient les métiers dont le code commence par le sien', () => {
+    expect(RomeNodeCode.create('K23').contains('K2304')).toBe(true);
+    expect(RomeNodeCode.create('K23').contains('K2401')).toBe(false);
   });
 });

@@ -1,8 +1,10 @@
-"""Client de l'API Offres d'emploi v2 de France Travail.
+"""Client des API francetravail.io : Offres d'emploi v2 et ROME 4.0 Métiers.
 
-Seul module qui parle HTTP à l'API : le reste du pipeline reçoit un
+Seul module qui parle HTTP aux API : le reste du pipeline reçoit un
 `FranceTravailClient` (ou un double de test) et ne voit que des dictionnaires
-d'offres et des totaux.
+d'offres, des totaux et des listes du référentiel. Les deux API partagent le
+jeton OAuth2, les reprises et le limiteur ; seuls l'URL de base, le scope et
+le débit changent (`build_client`, `build_rome_client`).
 """
 import logging
 import time
@@ -12,7 +14,7 @@ from dataclasses import dataclass
 import requests
 
 from src.config import FranceTravailCredentials
-from src.france_travail.auth import TokenProvider
+from src.france_travail.auth import ROME_SCOPE, TokenProvider
 from src.france_travail.content_range import parse_total
 from src.france_travail.errors import ApiUnavailableError
 from src.france_travail.rate_limiter import RateLimiter
@@ -20,6 +22,9 @@ from src.france_travail.rate_limiter import RateLimiter
 log = logging.getLogger(__name__)
 
 API_BASE_URL = "https://api.francetravail.io/partenaire/offresdemploi/v2"
+# API « ROME 4.0 - Métiers » : arborescence grands domaines > domaines
+# professionnels > métiers (fiches ROME).
+ROME_API_BASE_URL = "https://api.francetravail.io/partenaire/rome-metiers/v1/metiers"
 
 # Pagination imposée par l'API : 150 offres par appel, index de début ≤ 1 000
 # et de fin ≤ 1 149. Une recherche ne rend donc jamais plus de 1 150 offres,
@@ -31,6 +36,8 @@ MAX_RESULTS_PER_QUERY = MAX_LAST_INDEX + 1
 # 10 appels/s annoncés ; 8 laisse une marge pour l'horloge du serveur et les
 # autres clients de la même application.
 MAX_CALLS_PER_SECOND = 8
+# 1 appel/s annoncé pour l'API ROME ; 0,8 garde la même marge de 20 %.
+ROME_MAX_CALLS_PER_SECOND = 0.8
 REQUEST_TIMEOUT_SECONDS = 60
 MAX_ATTEMPTS = 5
 # Attente avant reprise sans `Retry-After` : 2, 4, 8, 16 s.
@@ -53,8 +60,10 @@ class FranceTravailClient:
         tokens: TokenProvider,
         rate_limiter: RateLimiter,
         sleep: Callable[[float], None] = time.sleep,
+        base_url: str = API_BASE_URL,
     ) -> None:
         self._session = session
+        self._base_url = base_url
         self._tokens = tokens
         self._rate_limiter = rate_limiter
         self._sleep = sleep
@@ -78,6 +87,11 @@ class FranceTravailClient:
         """Codes des départements du référentiel (métropole et outre-mer)."""
         response = self._get("/referentiel/departements", {})
         return [entry["code"] for entry in response.json()]
+
+    def get_json(self, path: str, params: dict[str, str]):
+        """Corps JSON d'un GET sur `path`, avec reprises ; `None` sur un 204."""
+        response = self._get(path, params)
+        return None if response.status_code == 204 else response.json()
 
     def _get(self, path: str, params: dict[str, str]) -> requests.Response:
         last_problem = "aucune réponse"
@@ -106,7 +120,7 @@ class FranceTravailClient:
         self._rate_limiter.wait()
         self.calls += 1
         return self._session.get(
-            API_BASE_URL + path,
+            self._base_url + path,
             params=params,
             headers={"Authorization": f"Bearer {self._tokens.token()}", "Accept": "application/json"},
             timeout=REQUEST_TIMEOUT_SECONDS,
@@ -128,4 +142,15 @@ def build_client(credentials: FranceTravailCredentials) -> FranceTravailClient:
         session=session,
         tokens=TokenProvider(session, credentials),
         rate_limiter=RateLimiter(MAX_CALLS_PER_SECOND),
+    )
+
+
+def build_rome_client(credentials: FranceTravailCredentials) -> FranceTravailClient:
+    """Client de l'API ROME 4.0 Métiers : son propre jeton (autre scope) et son propre débit."""
+    session = requests.Session()
+    return FranceTravailClient(
+        session=session,
+        tokens=TokenProvider(session, credentials, scope=ROME_SCOPE),
+        rate_limiter=RateLimiter(ROME_MAX_CALLS_PER_SECOND),
+        base_url=ROME_API_BASE_URL,
     )

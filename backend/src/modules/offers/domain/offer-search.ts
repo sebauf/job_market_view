@@ -1,6 +1,6 @@
 import { ContractCategoryValue, parseContractCategory } from 'src/shared/domain/contract-category';
 import { RegionCode } from 'src/shared/domain/region-code';
-import { RomeCode } from 'src/shared/domain/rome-code';
+import { RomeNodeCode } from 'src/shared/domain/rome-node-code';
 import { InvalidOfferSearch } from './offers.errors';
 
 /** Taille de page par défaut : une liste lisible sur un écran de téléphone sans trop défiler. */
@@ -14,26 +14,58 @@ export const MAX_PAGE_SIZE = 50;
 export const MAX_PAGE = 200;
 /** Longueur maximale du texte recherché, en caractères. */
 export const MAX_QUERY_LENGTH = 100;
+/**
+ * Nombre maximal de nœuds ROME cochés à la fois (grands domaines, domaines ou
+ * métiers). Borne la taille du filtre envoyé à MongoDB ; bien au-delà de ce
+ * qu'on coche à la main sur un téléphone.
+ */
+export const MAX_ROME_SELECTIONS = 50;
+/**
+ * Plafond d'une borne de salaire, en euros brut annuel temps plein : le seuil
+ * `implausibly_high` du pipeline (MAX_PLAUSIBLE_FULL_TIME_ANNUAL,
+ * pipeline/src/refine/salary.py). Au-delà, toute offre est écartée de toute
+ * façon : une borne plus haute ne peut être qu'une faute de frappe.
+ */
+export const MAX_SALARY_BOUND = 300_000;
+
+/**
+ * Fourchette de salaire demandée, en euros brut annuel équivalent temps plein.
+ * Une borne absente vaut « pas de limite de ce côté ».
+ */
+export interface SalaryRange {
+  min: number | null;
+  max: number | null;
+}
 
 export interface OfferSearchInput {
   q?: unknown;
+  /** Codes ROME de tout niveau, séparés par des virgules : `K23,M1805`. */
   rome?: unknown;
   region?: unknown;
   contract?: unknown;
+  salaryMin?: unknown;
+  salaryMax?: unknown;
   page?: unknown;
   pageSize?: unknown;
 }
 
 /**
  * Objet-valeur : une recherche dans les offres **ouvertes**, validée une fois
- * pour toutes. Champs absents = `null`.
+ * pour toutes. Champs absents = `null` (liste vide pour les métiers).
+ *
+ * - `romeCodes` : une offre est retenue si son métier appartient à **l'un**
+ *   des nœuds cochés (OU entre nœuds) ;
+ * - `salary` : retenue si sa fourchette **chevauche** celle demandée ; dès
+ *   qu'une borne est posée, les offres sans salaire exploitable sortent.
+ * Les critères différents se combinent en ET.
  */
 export class OfferSearch {
   private constructor(
     readonly text: string | null,
-    readonly romeCode: RomeCode | null,
+    readonly romeCodes: readonly RomeNodeCode[],
     readonly regionCode: RegionCode | null,
     readonly contract: ContractCategoryValue | null,
+    readonly salary: SalaryRange | null,
     readonly page: number,
     readonly pageSize: number,
   ) {}
@@ -41,9 +73,10 @@ export class OfferSearch {
   static create(input: OfferSearchInput): OfferSearch {
     return new OfferSearch(
       parseText(input.q),
-      isBlank(input.rome) ? null : RomeCode.create(input.rome),
+      parseRomeCodes(input.rome),
       isBlank(input.region) ? null : RegionCode.create(input.region),
       isBlank(input.contract) ? null : parseContractCategory(input.contract),
+      parseSalaryRange(input.salaryMin, input.salaryMax),
       parseInteger(input.page, 1, 1, MAX_PAGE, 'page'),
       parseInteger(input.pageSize, DEFAULT_PAGE_SIZE, 1, MAX_PAGE_SIZE, 'pageSize'),
     );
@@ -66,6 +99,30 @@ function parseText(raw: unknown): string | null {
     throw new InvalidOfferSearch(`le texte recherché dépasse ${MAX_QUERY_LENGTH} caractères`);
   }
   return text;
+}
+
+function parseRomeCodes(raw: unknown): RomeNodeCode[] {
+  if (isBlank(raw)) return [];
+  if (typeof raw !== 'string') throw new InvalidOfferSearch('les codes ROME doivent être une chaîne');
+  const codes = raw
+    .split(',')
+    .filter((part) => part.trim() !== '')
+    .map((part) => RomeNodeCode.create(part));
+  const unique = [...new Map(codes.map((code) => [code.value, code])).values()];
+  if (unique.length > MAX_ROME_SELECTIONS) {
+    throw new InvalidOfferSearch(`au plus ${MAX_ROME_SELECTIONS} métiers ou domaines à la fois`);
+  }
+  return unique;
+}
+
+function parseSalaryRange(rawMin: unknown, rawMax: unknown): SalaryRange | null {
+  const min = isBlank(rawMin) ? null : parseInteger(rawMin, 0, 0, MAX_SALARY_BOUND, 'salaryMin');
+  const max = isBlank(rawMax) ? null : parseInteger(rawMax, 0, 0, MAX_SALARY_BOUND, 'salaryMax');
+  if (min === null && max === null) return null;
+  if (min !== null && max !== null && min > max) {
+    throw new InvalidOfferSearch('le salaire minimum dépasse le salaire maximum');
+  }
+  return { min, max };
 }
 
 function parseInteger(raw: unknown, fallback: number, min: number, max: number, name: string): number {

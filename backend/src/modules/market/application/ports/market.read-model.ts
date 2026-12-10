@@ -1,3 +1,4 @@
+import { RomeOfferCount, RomeReferentialNode } from '../../domain/job-tree';
 import { MarketScope } from '../../domain/market-scope';
 
 /** Médiane brute (non masquée) et nombre d'offres à salaire exploitable qui la portent. */
@@ -59,4 +60,8 @@ export abstract class MarketReadModel {
   abstract regions(scope: MarketScope): Promise<RegionStats[]>;
   /** Libellé d'un code ROME tel que publié dans les offres, `null` si aucune offre ne le porte. */
   abstract romeLabel(romeCode: string): Promise<string | null>;
+  /** Tous les nœuds du référentiel ROME recopié par le pipeline ; vide tant qu'il n'a pas tourné. */
+  abstract romeReferential(): Promise<RomeReferentialNode[]>;
+  /** Offres ouvertes par code ROME, toute la France. */
+  abstract openOffersByRome(): Promise<RomeOfferCount[]>;
 }

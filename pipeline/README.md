@@ -13,6 +13,7 @@ cp .env.example .env                 # MONGODB_URI, FT_CLIENT_ID, FT_CLIENT_SECR
 .venv/bin/python -m src.refine.normalize        # normalisation lieu / contrat / salaire (incrémentale)
 .venv/bin/python -m src.aggregate.market_stats  # photographie du jour par métier et département
 .venv/bin/python -m src.maintenance.purge_raw   # purge du brut > 14 jours (supprime des données)
+.venv/bin/python -m src.collect.rome_referential  # référentiel ROME -> rome_referential (API ROME 4.0)
 .venv/bin/python -m pytest                      # tests : ni réseau ni base
 ```
 
@@ -57,6 +58,31 @@ fonctions pures :
   de libellé chez France Travail.
 - Seuils à tenir à jour : `MINIMUM_HOURLY_WAGE` (SMIC, à chaque
   revalorisation) dans `salary.py`.
+
+## Référentiel ROME (`rome_referential`)
+
+Les offres ne portent que leur code métier (`K2304`) et son libellé. Le
+filtre par métier de l'app affiche l'arborescence complète — grand domaine
+(`K`), domaine professionnel (`K23`), métier (`K2304`) — dont les libellés
+viennent de l'API **ROME 4.0 - Métiers** :
+
+- un seul appel, `GET /partenaire/rome-metiers/v1/metiers/domaine-professionnel`
+  avec `champs=code,libelle,grandDomaine(code,libelle),metiers(code,libelle)` ;
+- jeton propre (scopes `api_rome-metiersv1 nomenclatureRome`), mêmes
+  identifiants `FT_CLIENT_ID` / `FT_CLIENT_SECRET` : **l'application
+  francetravail.io doit être abonnée à l'API « ROME 4.0 - Métiers »**, sinon
+  le jeton est refusé et la tâche échoue (le reste du DAG n'en dépend pas) ;
+- débit limité à 0,8 appel/s (1 annoncé) ;
+- une ligne par nœud (`_id` = code, `level`, `label`, `parentCode`,
+  `seenAt`) ; les nœuds que l'API ne rend plus sont supprimés ;
+- la réponse est vérifiée avant toute écriture : les 14 grands domaines (A à
+  N) doivent y être, chacun avec au moins un métier, sinon rien n'est écrit
+  et la tâche sort en code 1 (la copie de la veille reste en place).
+
+Tâche `rome_referential` du DAG, chaque nuit, indépendante du balayage. Tant
+qu'elle n'a pas tourné, le backend classe quand même les offres (la
+hiérarchie se lit dans le code) mais n'affiche que les codes des grands
+domaines et des domaines.
 
 ## Stockage : compression zstd et rétention du brut
 
