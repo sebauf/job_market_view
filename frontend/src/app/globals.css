@@ -136,3 +136,19 @@ html {
 .rome-tree details:has(> summary input:checked) > .rome-children {
   opacity: 0.45;
 }
+
+/*
+ * Nombres des filtres (OfferFilters, LiveFacetCounts) : un choix qui ne
+ * donnerait aucune offre est estompé, sans être désactivé (on peut le cocher,
+ * la liste dira « aucune offre ») ; pendant le recalcul en direct, les
+ * nombres pâlissent pour signaler qu'ils vont changer.
+ */
+.rome-tree label:has(> .rome-count[data-empty]),
+.rome-tree summary:has(> .rome-count[data-empty]) {
+  opacity: 0.5;
+}
+
+.offer-filters[aria-busy='true'] [data-facet] {
+  opacity: 0.6;
+  transition: opacity 0.15s;
+}

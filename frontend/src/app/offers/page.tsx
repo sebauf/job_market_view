@@ -3,7 +3,7 @@ import { OfferCard } from '@/components/OfferCard';
 import { OfferFilters } from '@/components/OfferFilters';
 import { Pagination } from '@/components/Pagination';
 import { SourceNote } from '@/components/SourceNote';
-import { getFilters, getJobTree, searchOffers } from '@/lib/api';
+import { getFilters, getJobTree, getOfferFacets, searchOffers } from '@/lib/api';
 import { formatCount } from '@/lib/format';
 import { romeLabels } from '@/lib/job-tree';
 import { buildOfferQueryString, parseOfferListParams, type RawSearchParams } from '@/lib/search-params';
@@ -11,16 +11,19 @@ import { buildOfferQueryString, parseOfferListParams, type RawSearchParams } fro
 /** Recherche dans les offres ouvertes, les plus récentes d'abord. */
 export default async function OffersPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   const params = parseOfferListParams(await searchParams);
-  const [result, filters, tree] = await Promise.all([
+  const { page: _page, ...criteria } = params;
+  const [result, filters, tree, facets] = await Promise.all([
     searchOffers(buildOfferQueryString(params)),
     getFilters(),
     getJobTree(),
+    // Les nombres des filtres sont un plus : s'ils échouent, la liste s'affiche sans eux.
+    getOfferFacets(buildOfferQueryString(criteria)).catch(() => null),
   ]);
 
   return (
     <main className="max-w-3xl mx-auto px-4 py-5 space-y-4">
       <h1 className="text-xl font-bold">Offres ouvertes</h1>
-      <OfferFilters params={params} filters={filters} tree={tree} />
+      <OfferFilters params={params} filters={filters} tree={tree} facets={facets} />
       <ActiveFilterChips params={params} labels={romeLabels(tree)} />
 
       <p className="text-sm text-muted" aria-live="polite">

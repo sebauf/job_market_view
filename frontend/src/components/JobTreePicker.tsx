@@ -1,4 +1,5 @@
 import type { JobTree } from '@/lib/api';
+import { facetCount, type OfferFacets } from '@/lib/facet-counts';
 import { formatCount } from '@/lib/format';
 import { containsSelection } from '@/lib/job-tree';
 
@@ -17,9 +18,23 @@ import { containsSelection } from '@/lib/job-tree';
  * - quand un niveau est coché, ses descendants sont grisés et marqués
  *   « inclus » en CSS (`:has`, cf. `.rome-tree` dans globals.css), y compris
  *   avant l'envoi du formulaire ;
- * - les niveaux qui contiennent la sélection en cours sont ouverts d'emblée.
+ * - les niveaux qui contiennent la sélection en cours sont ouverts d'emblée ;
+ * - à droite, le nombre d'offres que donnerait ce choix avec les autres
+ *   filtres en cours (`facets`), à défaut les offres ouvertes de toute la
+ *   France. Chaque nombre est marqué `data-facet="rome"` pour que
+ *   `LiveFacetCounts` le mette à jour pendant qu'on coche.
  */
-export function JobTreePicker({ tree, selected }: { tree: JobTree; selected: readonly string[] }) {
+export function JobTreePicker({
+  tree,
+  selected,
+  facets = null,
+}: {
+  tree: JobTree;
+  selected: readonly string[];
+  facets?: OfferFacets | null;
+}) {
+  const countOf = (node: { code: string; openOffers: number }) =>
+    facets === null ? node.openOffers : facetCount(facets, 'rome', node.code);
   if (tree.grandDomains.length === 0) {
     return <p className="px-1 py-4 text-sm text-muted">Aucun métier disponible pour l’instant.</p>;
   }
@@ -28,12 +43,12 @@ export function JobTreePicker({ tree, selected }: { tree: JobTree; selected: rea
       {tree.grandDomains.map((grand) => (
         <li key={grand.code}>
           <details open={containsSelection(grand.code, selected)}>
-            <NodeSummary code={grand.code} label={grand.label} openOffers={grand.openOffers} selected={selected} strong />
+            <NodeSummary code={grand.code} label={grand.label} count={countOf(grand)} selected={selected} strong />
             <ul className="rome-children pl-6">
               {grand.domains.map((domain) => (
                 <li key={domain.code}>
                   <details open={containsSelection(domain.code, selected)}>
-                    <NodeSummary code={domain.code} label={domain.label} openOffers={domain.openOffers} selected={selected} />
+                    <NodeSummary code={domain.code} label={domain.label} count={countOf(domain)} selected={selected} />
                     <ul className="rome-children pl-6">
                       {domain.jobs.map((job) => (
                         <li key={job.code}>
@@ -46,7 +61,7 @@ export function JobTreePicker({ tree, selected }: { tree: JobTree; selected: rea
                               className="size-5 shrink-0 accent-accent"
                             />
                             <span className="flex-1">{job.label}</span>
-                            <OfferCount value={job.openOffers} />
+                            <OfferCount code={job.code} value={countOf(job)} />
                           </label>
                         </li>
                       ))}
@@ -65,13 +80,13 @@ export function JobTreePicker({ tree, selected }: { tree: JobTree; selected: rea
 function NodeSummary({
   code,
   label,
-  openOffers,
+  count,
   selected,
   strong = false,
 }: {
   code: string;
   label: string;
-  openOffers: number;
+  count: number;
   selected: readonly string[];
   strong?: boolean;
 }) {
@@ -93,7 +108,7 @@ function NodeSummary({
           tout inclus
         </span>
       </span>
-      <OfferCount value={openOffers} />
+      <OfferCount code={code} value={count} />
       <svg aria-hidden="true" viewBox="0 0 20 20" className="rome-chevron size-4 shrink-0 text-faint transition-transform">
         <path d="M7 5l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
       </svg>
@@ -101,9 +116,15 @@ function NodeSummary({
   );
 }
 
-function OfferCount({ value }: { value: number }) {
+function OfferCount({ code, value }: { code: string; value: number }) {
   return (
-    <span className="shrink-0 tabular-nums text-xs text-faint" title="offres ouvertes">
+    <span
+      className="rome-count shrink-0 tabular-nums text-xs text-faint"
+      title="offres avec ce choix"
+      data-facet="rome"
+      data-value={code}
+      data-empty={value === 0 ? '' : undefined}
+    >
       {formatCount(value)}
     </span>
   );

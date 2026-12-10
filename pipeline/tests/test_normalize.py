@@ -27,6 +27,7 @@ def test_offre_interim_horaire_normalisee(offers):
     assert normalized["contract"]["durationDays"] == 91
     assert normalized["workingTime"]["fullTime"] is True
     assert normalized["salary"]["annualMin"] == 22750.0
+    assert normalized["comparableSalary"] == {"min": 22750.0, "max": 22750.0, "mid": 22750.0}
 
 
 def test_offre_regionale_a_temps_partiel(offers):
@@ -40,6 +41,7 @@ def test_apprenti_a_l_etranger_sans_salaire(offers):
     assert normalized["location"]["level"] == "foreign"
     assert normalized["contract"]["workStudy"] is True
     assert normalized["salary"]["status"] == "absent"
+    assert normalized["comparableSalary"] is None
 
 
 def test_offre_reduite_a_son_identifiant_ne_leve_pas():

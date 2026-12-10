@@ -45,13 +45,20 @@ fonctions pures :
 | `contract` | `contract.py` | `code` de l'API, `category` (`cdi`, `cdd`, `interim`, `seasonal`, `self_employed`, `other`, `unknown`), `permanent`, `durationDays`, `workStudy` (alternance), `insertion` |
 | `workingTime` | `contract.py` | `weeklyHours`, `fullTime` |
 | `salary` | `salary.py` | `status` (`parsed`, `absent`, `unparsed`), `source` (`label` ou `comment`), `period`, `currency`, `basis` (`gross`/`net`), `min`/`max`, `monthsPerYear`, `annualMin`/`annualMax` (brut annuel versé), `fullTimeAnnualMin`/`Max` (équivalent temps plein 35 h), `flags` |
+| `comparableSalary` | `salary_value.py` | salaire **exploitable** `{min, max, mid}` (brut annuel temps plein, en euros, hors drapeaux d'exclusion), `null` sinon — champ plat lu par le backend (filtre, comptes, médianes) |
 
 - **Incrémental** : seules les offres nouvelles, actualisées
   (`dateActualisation`) ou normalisées par une autre `NORMALIZATION_VERSION`
   sont traitées. Changer une règle = incrémenter cette version.
 - **Rien n'est corrigé en silence** : un salaire sous le SMIC, invraisemblable
-  ou supposé à temps plein porte un drapeau dans `salary.flags` ; c'est
-  l'agrégation qui décide d'exclure.
+  ou supposé à temps plein porte un drapeau dans `salary.flags`. La décision
+  d'exclure est prise une seule fois, dans `salary_value.py`, et écrite dans
+  `comparableSalary` : le backend ne connaît pas les drapeaux. Pourquoi un
+  champ plat plutôt qu'un filtre sur `flags` : un tableau rend tout index
+  « multiclé », et un index multiclé ne peut jamais répondre seul à une
+  requête (lecture couverte) ; les comptes des filtres de l'app le peuvent
+  grâce à ce champ (index `offer_facets` du backend). Changer la règle =
+  incrémenter `NORMALIZATION_VERSION` (passée à 2 pour ce champ).
 - Chaque passage est journalisé dans `ingestion_runs` (`kind: "normalize"`) avec
   la répartition des niveaux de lieu, des catégories de contrat, des statuts et
   des drapeaux de salaire : une hausse de `unparsed` signale un nouveau format
@@ -174,7 +181,7 @@ Une offre sans code ROME ou sans département précis compte dans la case
 | `closedOffers` | offres dont `closedAt` tombe dans la fenêtre |
 | `age` | âge des offres ouvertes en jours (`asOf` − `dateCreation`) : effectif, médiane, quartiles, `over30DaysShare` |
 | `lifetime` | durée de vie des offres fermées dans la fenêtre (`lastSeenAt` − `dateCreation`) |
-| `salary` | brut annuel temps plein des offres ouvertes (`salary_value.py`) : effectif, médiane, quartiles |
+| `salary` | brut annuel temps plein des offres ouvertes (`refine/salary_value.py`) : effectif, médiane, quartiles |
 
 - La fenêtre des flux part de la photographie précédente, pas de « 24 h » :
   après un jour manqué, chaque entrée et chaque sortie est comptée une fois.

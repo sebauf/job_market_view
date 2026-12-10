@@ -11,7 +11,12 @@ et écrit à côté, dans la même offre, un sous-document `normalized` :
         contract:    {code, category, permanent, durationDays, workStudy, ...},
         workingTime: {weeklyHours, fullTime, label},
         salary:      {status, period, min, max, annualMin, fullTimeAnnualMin, flags, ...},
+        comparableSalary: {min, max, mid} | None,
     }
+
+`comparableSalary` est le salaire **exploitable** (brut annuel temps plein,
+hors drapeaux d'exclusion, cf. refine/salary_value) : un champ plat, que le
+backend filtre, compte et indexe sans connaître les règles.
 
 **Incrémental et rejouable.** Ne sont traitées que les offres jamais
 normalisées, celles dont l'API a publié une nouvelle version
@@ -40,12 +45,14 @@ from src.clock import naive_utc_now
 from src.refine.contract import normalize_contract, normalize_working_time
 from src.refine.geography import normalize_location
 from src.refine.salary import MINIMUM_HOURLY_WAGE, MINIMUM_HOURLY_WAGE_MAYOTTE, normalize_salary
+from src.refine.salary_value import comparable_salary_range
 
 log = logging.getLogger(__name__)
 
 # À incrémenter à chaque changement d'une règle de normalisation : toutes les
 # offres sont alors recalculées au passage suivant.
-NORMALIZATION_VERSION = 1
+# 2 : ajout de `comparableSalary`.
+NORMALIZATION_VERSION = 2
 NORMALIZE = "normalize"
 # Taille des lots d'écriture : assez pour amortir les allers-retours, assez
 # peu pour garder la mémoire du Pod stable (≈ 1 000 offres de quelques Ko).
@@ -58,13 +65,13 @@ def normalize_offer(payload: dict) -> dict:
     location = normalize_location(payload.get("lieuTravail"))
     working_time = normalize_working_time(payload)
     minimum_wage = MINIMUM_HOURLY_WAGE_MAYOTTE if location["departementCode"] == MAYOTTE else MINIMUM_HOURLY_WAGE
+    salary = normalize_salary(payload.get("salaire"), working_time["weeklyHours"], working_time["fullTime"], minimum_wage)
     return {
         "location": location,
         "contract": normalize_contract(payload),
         "workingTime": working_time,
-        "salary": normalize_salary(
-            payload.get("salaire"), working_time["weeklyHours"], working_time["fullTime"], minimum_wage
-        ),
+        "salary": salary,
+        "comparableSalary": comparable_salary_range(salary),
     }
 
 

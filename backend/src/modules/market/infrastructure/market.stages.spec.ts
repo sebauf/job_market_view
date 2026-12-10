@@ -21,12 +21,11 @@ describe('briques des agrégations du marché', () => {
     expect(openStockPipeline(MarketScope.all())[0]).toEqual({ $match: { status: 'open' } });
   });
 
-  it('écarte les salaires porteurs d’un drapeau d’exclusion', () => {
+  it('lit le salaire exploitable retenu par le pipeline, sans réappliquer ses règles', () => {
     const serialized = JSON.stringify(openStockPipeline(MarketScope.all()));
 
-    expect(serialized).toContain('below_minimum_wage');
-    expect(serialized).toContain('implausibly_high');
-    expect(serialized).not.toContain('assumed_full_time');
+    expect(serialized).toContain('$normalized.comparableSalary.mid');
+    expect(serialized).not.toContain('flags');
   });
 
   it('compare les dates de création en chaînes ISO', () => {

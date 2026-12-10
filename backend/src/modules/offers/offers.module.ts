@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { OfferReadModel } from './application/ports/offer.read-model';
+import { CLOCK, systemClock } from 'src/shared/infrastructure/clock/clock';
+import { GetOfferFacetsQuery } from './application/queries/get-offer-facets.query';
 import { GetOfferQuery } from './application/queries/get-offer.query';
 import { SearchOffersQuery } from './application/queries/search-offers.query';
 import { MongoOfferReadModel } from './infrastructure/mongo-offer.read-model';
@@ -14,6 +16,8 @@ import { OffersController } from './interface/offers.controller';
   providers: [
     SearchOffersQuery,
     GetOfferQuery,
+    GetOfferFacetsQuery,
+    { provide: CLOCK, useValue: systemClock },
     { provide: OfferReadModel, useClass: MongoOfferReadModel },
   ],
 })

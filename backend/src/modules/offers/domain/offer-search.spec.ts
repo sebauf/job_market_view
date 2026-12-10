@@ -98,3 +98,35 @@ describe('OfferId', () => {
     expect(() => OfferId.create(raw)).toThrow(/Identifiant d'offre invalide/);
   });
 });
+
+describe('OfferSearch.without — base des comptes par choix', () => {
+  const full = OfferSearch.create({
+    q: 'boulanger',
+    rome: 'D11',
+    region: '53',
+    contract: 'cdi',
+    salaryMin: '25000',
+    salaryMax: '40000',
+    page: '4',
+  });
+
+  it('retire le seul critère compté, garde les autres', () => {
+    expect(full.without('rome')).toMatchObject({ text: 'boulanger', romeCodes: [], contract: 'cdi', page: 1 });
+    expect(full.without('region').regionCode).toBeNull();
+    expect(full.without('region').romeCodes.map((code) => code.value)).toEqual(['D11']);
+    expect(full.without('contract').contract).toBeNull();
+  });
+
+  it('pour le salaire, ne retire que la borne comptée', () => {
+    expect(full.without('salaryMin').salary).toEqual({ min: null, max: 40000 });
+    expect(full.without('salaryMax').salary).toEqual({ min: 25000, max: null });
+    expect(OfferSearch.create({ salaryMin: '25000' }).without('salaryMin').salary).toBeNull();
+  });
+
+  it('donne la même clé à deux recherches équivalentes, page comprise', () => {
+    const a = OfferSearch.create({ rome: 'M1805,K23', region: '53', page: '2' });
+    const b = OfferSearch.create({ rome: 'K23,M1805', region: '53' });
+    expect(a.criteriaKey).toBe(b.criteriaKey);
+    expect(a.criteriaKey).not.toBe(OfferSearch.create({ rome: 'K23' }).criteriaKey);
+  });
+});

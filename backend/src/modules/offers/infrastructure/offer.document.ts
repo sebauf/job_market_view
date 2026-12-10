@@ -44,4 +44,10 @@ export interface NormalizedOffer {
     fullTimeAnnualMax?: number | null;
     flags?: string[];
   };
+  /**
+   * Salaire **exploitable** (brut annuel temps plein, hors drapeaux
+   * d'exclusion), `null` si l'offre est écartée ; absent avant la version 2 de
+   * la normalisation. Règle : pipeline/src/refine/salary_value.py.
+   */
+  comparableSalary?: { min: number; max: number; mid: number } | null;
 }

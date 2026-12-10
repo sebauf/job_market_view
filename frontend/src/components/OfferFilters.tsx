@@ -1,8 +1,10 @@
 import Link from 'next/link';
 import type { JobTree, MarketFilters } from '@/lib/api';
+import { facetCount, optionLabel, showOffersLabel, type FacetKind, type OfferFacets } from '@/lib/facet-counts';
 import { formatEuros } from '@/lib/format';
 import { advancedFilterCount, buildOfferQueryString, type OfferListParams } from '@/lib/search-params';
 import { JobTreePicker } from './JobTreePicker';
+import { LiveFacetCounts } from './LiveFacetCounts';
 
 const SHEET_ID = 'offer-filters-sheet';
 
@@ -17,23 +19,42 @@ const SHEET_ID = 'offer-filters-sheet';
  * « Échap » ou en touchant le fond, couche au-dessus de la barre de
  * navigation, sans une ligne de JavaScript. Il reste **dans** le formulaire :
  * ses cases et listes partent avec la recherche.
+ *
+ * Chaque choix affiche le **nombre d'offres qu'il donnerait**, les autres
+ * filtres restant tels quels (`facets`, calculés par le backend). Rendus ici
+ * pour la recherche en cours, ils sont ensuite tenus à jour pendant qu'on
+ * coche par `LiveFacetCounts`, seule part de JavaScript client — sans lui,
+ * ils se recalculent à l'envoi. `facets` vaut `null` si le calcul a échoué :
+ * les listes s'affichent alors sans nombres.
  */
 export function OfferFilters({
   params,
   filters,
   tree,
+  facets = null,
 }: {
   params: OfferListParams;
   filters: MarketFilters;
   tree: JobTree;
+  facets?: OfferFacets | null;
 }) {
+  // Option de liste avec son compte ; marquée pour la mise à jour en direct.
+  const countedOption = (kind: FacetKind, value: string, label: string) => {
+    const count = facets === null ? null : facetCount(facets, kind, value);
+    return (
+      <option key={value} value={value} data-facet={kind} data-value={value} data-label={label}>
+        {optionLabel(label, count)}
+      </option>
+    );
+  };
   const field = 'w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground';
   const advanced = advancedFilterCount(params);
   // « Effacer » du panneau : on garde texte, région et contrat, on retire métiers et salaire.
   const clearHref = `/offers${buildOfferQueryString({ q: params.q, region: params.region, contract: params.contract })}`;
 
   return (
-    <form method="get" action="/offers" role="search" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <form method="get" action="/offers" role="search" className="offer-filters grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <LiveFacetCounts />
       <label className="col-span-2">
         <span className="sr-only">Métier, intitulé ou entreprise</span>
         <input
@@ -48,23 +69,15 @@ export function OfferFilters({
       <label>
         <span className="sr-only">Région</span>
         <select name="region" defaultValue={params.region ?? ''} className={field}>
-          <option value="">Toute la France</option>
-          {filters.regions.map((region) => (
-            <option key={region.code} value={region.code}>
-              {region.name}
-            </option>
-          ))}
+          {countedOption('region', '', 'Toute la France')}
+          {filters.regions.map((region) => countedOption('region', region.code, region.name))}
         </select>
       </label>
       <label>
         <span className="sr-only">Type de contrat</span>
         <select name="contract" defaultValue={params.contract ?? ''} className={field}>
-          <option value="">Tous contrats</option>
-          {filters.contracts.map((contract) => (
-            <option key={contract.category} value={contract.category}>
-              {contract.label}
-            </option>
-          ))}
+          {countedOption('contract', '', 'Tous contrats')}
+          {filters.contracts.map((contract) => countedOption('contract', contract.category, contract.label))}
         </select>
       </label>
       <button
@@ -115,23 +128,15 @@ export function OfferFilters({
               <label>
                 <span className="text-xs text-muted">Au moins</span>
                 <select name="salaryMin" defaultValue={params.salaryMin ?? ''} className={field}>
-                  <option value="">Sans minimum</option>
-                  {filters.salarySteps.map((step) => (
-                    <option key={step} value={step}>
-                      {formatEuros(step)}
-                    </option>
-                  ))}
+                  {countedOption('salaryMin', '', 'Sans minimum')}
+                  {filters.salarySteps.map((step) => countedOption('salaryMin', String(step), formatEuros(step)))}
                 </select>
               </label>
               <label>
                 <span className="text-xs text-muted">Au plus</span>
                 <select name="salaryMax" defaultValue={params.salaryMax ?? ''} className={field}>
-                  <option value="">Sans maximum</option>
-                  {filters.salarySteps.map((step) => (
-                    <option key={step} value={step}>
-                      {formatEuros(step)}
-                    </option>
-                  ))}
+                  {countedOption('salaryMax', '', 'Sans maximum')}
+                  {filters.salarySteps.map((step) => countedOption('salaryMax', String(step), formatEuros(step)))}
                 </select>
               </label>
             </div>
@@ -140,10 +145,10 @@ export function OfferFilters({
           <fieldset>
             <legend className="text-sm font-semibold">Métiers</legend>
             <p className="mt-0.5 text-xs text-muted">
-              Touchez un nom pour déplier, cochez un domaine pour tous ses métiers. Nombre d’offres ouvertes à droite.
+              Touchez un nom pour déplier, cochez un domaine pour tous ses métiers. À droite, le nombre d’offres avec ce choix et les autres filtres.
             </p>
             <div className="mt-2">
-              <JobTreePicker tree={tree} selected={params.rome} />
+              <JobTreePicker tree={tree} selected={params.rome} facets={facets} />
             </div>
           </fieldset>
         </div>
@@ -158,8 +163,10 @@ export function OfferFilters({
           <button
             type="submit"
             className="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-hover"
+            data-facet="total"
+            data-format="button"
           >
-            Afficher les offres
+            {showOffersLabel(facets?.total ?? null)}
           </button>
         </footer>
       </div>

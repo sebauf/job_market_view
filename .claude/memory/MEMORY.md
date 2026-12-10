@@ -39,8 +39,7 @@ ses adresses ou une personne. Aucune session consolidée pour l'instant
   `market_stats` après `normalize`, `all_done`), conservée sans limite, quatre
   niveaux additifs (France, ROME, département, ROME × département). Les
   écrans par région restent calculés à la demande (choix : valider la
-  photographie avant de basculer). Règle d'exclusion des salaires dupliquée
-  pipeline/backend, à garder alignée.
+  photographie avant de basculer).
 - **Stockage des offres** (2026-12-10) : `offers` et `offers_raw` en
   compression zstd (2 à 3 fois moins de disque que snappy, mesuré sur une base
   réelle de l'ordre du Go), créées explicitement avant toute écriture par le
@@ -51,6 +50,13 @@ ses adresses ou une personne. Aucune session consolidée pour l'instant
   partagé avec item_scrapper. mongomock refuse l'option `storageEngine` :
   les tests espionnent `create_collection` (fixture
   `created_collection_options`).
+- **Comptes des filtres et salaire exploitable** (2026-12-10) : nombres par
+  choix (facettes) mis à jour **en direct** pendant qu'on coche (petit script
+  client, la page reste utilisable sans JS) et dans toutes les listes, y
+  compris Région et Contrat. Le pipeline écrit `normalized.comparableSalary`
+  (normalisation v2), seul propriétaire de la règle d'exclusion : le backend
+  ne lit plus `flags` (tableau → index multiclé, jamais couvrant). Plus de
+  duplication pipeline/backend de cette règle.
 - Les index du backend sont créés sans bloquer le démarrage (différence
   voulue avec item_scrapper) : l'index texte sur tout le stock dépasserait le
   délai de la sonde de vivacité.

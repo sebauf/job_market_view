@@ -26,6 +26,7 @@ type Schemas = components['schemas'];
 export type OfferSummary = Schemas['OfferSummaryResponse'];
 export type OfferDetail = Schemas['OfferDetailResponse'];
 export type OfferSearchResult = Schemas['OfferSearchResponse'];
+export type OfferFacets = Schemas['OfferFacetsResponse'];
 export type Salary = Schemas['SalaryResponse'];
 export type ContractShare = Schemas['ContractShareResponse'];
 export type MarketOverview = Schemas['MarketOverviewResponse'];
@@ -172,6 +173,14 @@ export function getDailyHistory(scope: DailyScope & { days?: number } = {}): Pro
 /** `queryString` est produit par `buildOfferQueryString` (lib/search-params.ts), donc déjà normalisé. */
 export function searchOffers(queryString: string): Promise<OfferSearchResult> {
   return request(`/offers${queryString}`);
+}
+
+/**
+ * Nombre d'offres que donnerait chaque choix des filtres, pour la recherche
+ * `queryString` (mêmes paramètres que `searchOffers`, page ignorée).
+ */
+export function getOfferFacets(queryString: string): Promise<OfferFacets> {
+  return request(`/offers/facets${queryString}`);
 }
 
 /** `null` si l'offre est inconnue ou l'identifiant mal formé — les autres erreurs remontent. */
