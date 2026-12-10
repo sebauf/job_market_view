@@ -5,11 +5,17 @@ calculé par la normalisation (`normalized.salary.fullTimeAnnualMin/Max`,
 cf. refine/salary.py) : le milieu de la fourchette quand le recruteur en
 donne une, le montant seul sinon.
 
-Propriétaire de la règle d'exclusion pour les statistiques quotidiennes
-(`market_stats_daily`). Les écrans calculés à la demande par le backend
-appliquent la même règle, réécrite en TypeScript dans
-backend/src/modules/market/domain/salary-policy.ts : changer l'une impose de
-changer l'autre.
+**Seul propriétaire de la règle d'exclusion.** Elle sert deux fois :
+
+- `comparable_salary_range` est écrit par la normalisation dans chaque offre
+  (`normalized.comparableSalary`, cf. refine/normalize.py). Le backend ne lit
+  que ce champ plat (filtre, comptes et médianes des écrans) : il ne connaît
+  plus les drapeaux, et un index peut le couvrir (un tableau comme `flags`
+  rend un index « multiclé », qui ne couvre jamais une lecture) ;
+- `comparable_salary` sert aux statistiques quotidiennes (`market_stats_daily`).
+
+Changer la règle impose d'incrémenter `NORMALIZATION_VERSION` (normalize.py) :
+la nuit suivante réécrit le champ dans tout le stock.
 """
 from src.refine.salary import (
     BASIS_GROSS,
@@ -29,8 +35,9 @@ from src.refine.salary import (
 EXCLUDED_SALARY_FLAGS = frozenset({FLAG_MIN_ABOVE_MAX, FLAG_BELOW_MINIMUM_WAGE, FLAG_IMPLAUSIBLY_HIGH})
 
 
-def comparable_salary(salary: dict | None) -> float | None:
-    """Brut annuel temps plein en euros, ou `None` si l'offre doit être écartée.
+def comparable_salary_range(salary: dict | None) -> dict | None:
+    """Fourchette brut annuel temps plein en euros `{min, max, mid}`, ou `None`
+    si l'offre doit être écartée. Un montant seul donne `min = max = mid`.
 
     Écartées : salaire non lu, hors euros, en net, sans équivalent temps plein
     (journalier, cachet), ou porteur d'un drapeau d'exclusion.
@@ -45,7 +52,14 @@ def comparable_salary(salary: dict | None) -> float | None:
     if low is None:
         return None
     high = _number(salary.get("fullTimeAnnualMax"))
-    return low if high is None else (low + high) / 2
+    high = low if high is None else high
+    return {"min": low, "max": high, "mid": (low + high) / 2}
+
+
+def comparable_salary(salary: dict | None) -> float | None:
+    """Salaire retenu pour une médiane : milieu de la fourchette, ou `None`."""
+    salary_range = comparable_salary_range(salary)
+    return None if salary_range is None else salary_range["mid"]
 
 
 def _number(value: object) -> float | None:

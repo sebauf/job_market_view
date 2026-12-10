@@ -1,14 +1,11 @@
 import { Document } from 'mongodb';
 import { MarketScope } from '../domain/market-scope';
-import { EXCLUDED_SALARY_FLAGS } from '../domain/salary-policy';
 
 /**
  * Briques des agrégations MongoDB du marché — fonctions pures, testées sans
  * base. Les chemins sont ceux écrits par le pipeline (cf.
  * modules/offers/infrastructure/offer.document.ts).
  */
-
-const SALARY = '$normalized.salary';
 
 /** Filtre de périmètre, à combiner avec un filtre de statut ou de date. */
 export function scopeMatch(scope: MarketScope): Document {
@@ -19,31 +16,13 @@ export function scopeMatch(scope: MarketScope): Document {
 }
 
 /**
- * Le salaire d'une offre pour les médianes : brut annuel équivalent temps
- * plein, milieu de la fourchette, ou `null` si l'offre doit être écartée
- * (salaire non lu, hors euros, net, ou porteur d'un drapeau d'exclusion de
- * `salary-policy.ts`). `$avg` sur un tableau ignore un maximum absent.
+ * Le salaire d'une offre pour les médianes : milieu de sa fourchette brut
+ * annuel équivalent temps plein, tel que le pipeline l'a retenu
+ * (`normalized.comparableSalary.mid`, cf. pipeline/src/refine/salary_value.py,
+ * seul propriétaire de la règle d'exclusion). Absent ou `null` pour une offre
+ * écartée : `$median` et `$isNumber` l'ignorent.
  */
-export const SALARY_VALUE: Document = {
-  $cond: [
-    {
-      $and: [
-        { $eq: [`${SALARY}.status`, 'parsed'] },
-        { $eq: [`${SALARY}.currency`, 'EUR'] },
-        { $eq: [`${SALARY}.basis`, 'gross'] },
-        { $isNumber: `${SALARY}.fullTimeAnnualMin` },
-        {
-          $eq: [
-            { $size: { $setIntersection: [{ $ifNull: [`${SALARY}.flags`, []] }, [...EXCLUDED_SALARY_FLAGS]] } },
-            0,
-          ],
-        },
-      ],
-    },
-    { $avg: [`${SALARY}.fullTimeAnnualMin`, `${SALARY}.fullTimeAnnualMax`] },
-    null,
-  ],
-};
+export const SALARY_VALUE = '$normalized.comparableSalary.mid';
 
 /**
  * Accumulateurs de `$group` : médiane et effectif des salaires exploitables.

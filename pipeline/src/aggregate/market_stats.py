@@ -51,7 +51,7 @@ from zoneinfo import ZoneInfo
 from pymongo import ASCENDING, DESCENDING
 from pymongo.database import Database
 
-from src.aggregate.salary_value import comparable_salary
+from src.refine.salary_value import comparable_salary
 from src.clock import naive_utc_now
 from src.collect.close_offers import FULL_SCAN
 from src.collect.store import CLOSED, OPEN

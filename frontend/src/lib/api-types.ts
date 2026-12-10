@@ -55,6 +55,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/offers/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Nombre d’offres que donnerait chaque choix des filtres, les autres restant tels quels
+         * @description Mêmes paramètres que la recherche (page ignorée). Chaque critère est compté sans lui-même : les métiers sous la région, le contrat, le salaire et le texte choisis, mais sans les métiers déjà cochés.
+         */
+        get: operations["OffersController_facets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/offers/{id}": {
         parameters: {
             query?: never;
@@ -289,6 +309,45 @@ export interface components {
             pageSize: number;
             /** @description Pages accessibles (plafonné) */
             pageCount: number;
+        };
+        FacetValueCountResponse: {
+            /**
+             * @description Code métier, code de région ou catégorie de contrat
+             * @example K2304
+             */
+            value: string;
+            /** @example 1234 */
+            count: number;
+        };
+        FacetCountsResponse: {
+            /** @description Offres retenues quand ce critère vaut « tous » */
+            all: number;
+            values: components["schemas"]["FacetValueCountResponse"][];
+        };
+        SalaryStepCountResponse: {
+            /**
+             * @description Palier, en euros brut annuel temps plein
+             * @example 30000
+             */
+            step: number;
+            count: number;
+        };
+        SalaryStepCountsResponse: {
+            /** @description Offres retenues sans cette borne */
+            all: number;
+            steps: components["schemas"]["SalaryStepCountResponse"][];
+        };
+        OfferFacetsResponse: {
+            /** @description Offres retenues par la recherche entière */
+            total: number;
+            /** @description Par code métier ; un domaine se compte en sommant ses métiers */
+            rome: components["schemas"]["FacetCountsResponse"];
+            region: components["schemas"]["FacetCountsResponse"];
+            contract: components["schemas"]["FacetCountsResponse"];
+            /** @description Si `salaryMin` valait chaque palier */
+            salaryMin: components["schemas"]["SalaryStepCountsResponse"];
+            /** @description Si `salaryMax` valait chaque palier */
+            salaryMax: components["schemas"]["SalaryStepCountsResponse"];
         };
         OfferDetailResponse: {
             /** @example 201ABCD */
@@ -695,6 +754,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OfferSearchResponse"];
+                };
+            };
+            /** @description Paramètre de recherche invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OffersController_facets: {
+        parameters: {
+            query?: {
+                /** @description Texte recherché (intitulé, métier, entreprise) */
+                q?: string;
+                /** @description Codes ROME séparés par des virgules, au plus 50 : grand domaine (K), domaine professionnel (K23) ou métier (K2304). Une offre est retenue si son métier appartient à l’un d’eux. */
+                rome?: string;
+                /** @description Code de région INSEE */
+                region?: string;
+                contract?: "cdi" | "cdd" | "interim" | "seasonal" | "self_employed" | "other" | "unknown";
+                /** @description Borne basse du salaire, en euros brut annuel temps plein (0 à 300000). Retient les offres dont la fourchette chevauche celle demandée, à salaire exploitable seulement. */
+                salaryMin?: string;
+                /** @description Borne haute du salaire, en euros brut annuel temps plein (0 à 300000). */
+                salaryMax?: string;
+                /** @description Page, de 1 à 200 */
+                page?: string;
+                /** @description Offres par page, au plus 50 */
+                pageSize?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferFacetsResponse"];
                 };
             };
             /** @description Paramètre de recherche invalide */

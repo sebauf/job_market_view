@@ -1,13 +1,6 @@
 import { OfferSearch } from '../domain/offer-search';
 import { offerSearchFilter } from './offer.filter';
 
-const EXPLOITABLE_SALARY = {
-  'normalized.salary.status': 'parsed',
-  'normalized.salary.currency': 'EUR',
-  'normalized.salary.basis': 'gross',
-  'normalized.salary.flags': { $nin: ['min_above_max', 'below_minimum_wage', 'implausibly_high'] },
-};
-
 describe('offerSearchFilter', () => {
   it('ne cherche que dans les offres ouvertes', () => {
     expect(offerSearchFilter(OfferSearch.create({}))).toEqual({ status: 'open' });
@@ -34,18 +27,22 @@ describe('offerSearchFilter', () => {
   it('garde les offres dont la fourchette chevauche celle demandée', () => {
     expect(offerSearchFilter(OfferSearch.create({ salaryMin: '30000', salaryMax: '40000' }))).toEqual({
       status: 'open',
-      ...EXPLOITABLE_SALARY,
-      'normalized.salary.fullTimeAnnualMin': { $type: 'number', $lte: 40000 },
-      'normalized.salary.fullTimeAnnualMax': { $gte: 30000 },
+      'normalized.comparableSalary.min': { $lte: 40000 },
+      'normalized.comparableSalary.max': { $gte: 30000 },
     });
   });
 
   it('un minimum seul n’impose pas de plafond, mais exige un salaire exploitable', () => {
     expect(offerSearchFilter(OfferSearch.create({ salaryMin: '30000' }))).toEqual({
       status: 'open',
-      ...EXPLOITABLE_SALARY,
-      'normalized.salary.fullTimeAnnualMin': { $type: 'number' },
-      'normalized.salary.fullTimeAnnualMax': { $gte: 30000 },
+      'normalized.comparableSalary.max': { $gte: 30000 },
+    });
+  });
+
+  it('un maximum seul n’impose pas de plancher ; une comparaison numérique écarte déjà les salaires absents', () => {
+    expect(offerSearchFilter(OfferSearch.create({ salaryMax: '25000' }))).toEqual({
+      status: 'open',
+      'normalized.comparableSalary.min': { $lte: 25000 },
     });
   });
 });

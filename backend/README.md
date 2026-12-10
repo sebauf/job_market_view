@@ -16,6 +16,7 @@ npm test                           # Jest — domaine, queries, API HTTP, sans b
 | Route | Contenu |
 |---|---|
 | `GET /offers?q&rome&region&contract&salaryMin&salaryMax&page&pageSize` | offres **ouvertes**, les plus récentes d'abord (`q` : recherche plein texte française ; `rome` : codes de tout niveau séparés par des virgules ; `salaryMin`/`salaryMax` : fourchette, cf. règles) |
+| `GET /offers/facets?q&rome&region&contract&salaryMin&salaryMax` | nombre d'offres que donnerait chaque choix des filtres (métiers, régions, contrats, paliers de salaire), les autres filtres restant tels quels, et total de la recherche |
 | `GET /offers/:id` | détail d'une offre, ouverte ou fermée, avec lien France Travail |
 | `GET /market/overview?rome&region` | offres ouvertes, publiées et fermées sur 7 jours, salaire médian, répartition des contrats, date des données |
 | `GET /market/jobs?region&limit` | métiers ROME classés par offres ouvertes |
@@ -34,10 +35,12 @@ Paramètre inconnu ou mal formé → 400 avec un `code` stable (`INVALID_ROME_CO
 
 ## Règles de calcul
 
-- **Salaire** : brut annuel équivalent temps plein (35 h) calculé par le
-  pipeline, milieu de la fourchette. Sont écartées les offres sans salaire lu,
-  hors euros, en net, ou marquées `min_above_max`, `below_minimum_wage`,
-  `implausibly_high`. Une médiane n'est publiée qu'à partir de **30 offres**
+- **Salaire** : brut annuel équivalent temps plein (35 h) retenu par le
+  pipeline, milieu de la fourchette (`normalized.comparableSalary.mid`). Sont
+  écartées les offres sans salaire lu, hors euros, en net, ou marquées
+  `min_above_max`, `below_minimum_wage`, `implausibly_high` — règle tenue par
+  le seul pipeline (`pipeline/src/refine/salary_value.py`), le backend ne lit
+  que le champ plat. Une médiane n'est publiée qu'à partir de **30 offres**
   (`MIN_SALARY_SAMPLE`) et toujours avec son effectif — seul propriétaire :
   `modules/market/domain/salary-policy.ts`.
 - **Fenêtre récente** : 7 jours (`RECENT_WINDOW_DAYS`). « Publiées » compte les
@@ -56,9 +59,18 @@ Paramètre inconnu ou mal formé → 400 avec un `code` stable (`INVALID_ROME_CO
 - **Filtre de salaire** (`salaryMin`, `salaryMax`, euros brut annuel temps
   plein, bornes facultatives) : une offre est retenue si sa fourchette
   **chevauche** celle demandée (`max offre ≥ salaryMin` et
-  `min offre ≤ salaryMax`). Dès qu'une borne est posée, seules les offres au
-  salaire exploitable (mêmes exclusions que les médianes) restent. Paliers
+  `min offre ≤ salaryMax`, sur `normalized.comparableSalary`). Dès qu'une
+  borne est posée, seules les offres au salaire exploitable (mêmes exclusions
+  que les médianes) restent. Paliers
   proposés par l'app : `SALARY_FILTER_STEPS` (`salary-policy.ts`).
+- **Comptes par choix** (`/offers/facets`) : chaque critère est compté **sans
+  lui-même** (`OfferSearch.without`) et sous tous les autres. Un métier se
+  compte sans les métiers déjà cochés (les métiers se combinent en OU : en
+  cocher un de plus élargit), mais sous la région, le contrat, le salaire et
+  le texte choisis ; un palier du minimum de salaire, sous le maximum choisi.
+  Métiers rendus par code à 5 caractères : un domaine additionne ses métiers.
+  Six requêtes en parallèle, servies sans texte par l'index couvrant
+  `offer_facets` ; résultat gardé 10 minutes par combinaison de filtres.
 - **Arbre des métiers** (`/market/job-tree`) : hiérarchie tirée du code ROME,
   libellés de `rome_referential` (recopié chaque nuit par le pipeline depuis
   l'API ROME 4.0), à défaut celui des offres, à défaut le code. Seuls les
@@ -71,9 +83,9 @@ pipeline (`pipeline/src/aggregate/market_stats.py`, définitions dans
 `pipeline/README.md`) : aucune agrégation, une lecture indexée par écran,
 même cache de 10 minutes. Le salaire (médiane **et** quartiles) est masqué
 sous 30 offres comme ailleurs ; l'ancienneté ne l'est jamais, l'effectif
-l'accompagne. La règle d'exclusion des salaires existe en deux exemplaires :
-`salary-policy.ts` (écrans à la demande) et `pipeline/src/aggregate/salary_value.py`
-(photographie) — changer l'une impose de changer l'autre.
+l'accompagne. La règle d'exclusion des salaires n'existe qu'en un exemplaire,
+`pipeline/src/refine/salary_value.py`, pour la photographie comme pour le
+champ `comparableSalary` que lisent les écrans à la demande.
 
 ## Agrégats calculés à la demande
 
@@ -87,7 +99,22 @@ le port `MarketReadModel` et tout le reste ne changent pas.
 Les index des écrans (dont l'index texte `offers_text`) sont créés au
 démarrage **sans bloquer** : le premier démarrage sur un gros stock reste
 sous le délai de la sonde de vivacité ; la recherche texte répond en erreur
-tant que l'index texte n'est pas construit.
+tant que l'index texte n'est pas construit. Liste, raison de chacun et index
+remplacés (supprimés après la création de leur successeur) :
+`shared/infrastructure/mongo/indexes.ts`. Deux règles les guident :
+
+- **tri lu dans l'index** : la liste trie par `payload.dateCreation` puis
+  `_id` ; l'index doit porter les deux, après les égalités du filtre
+  (`status`, puis région, métier ou contrat), sinon MongoDB trie en mémoire
+  toutes les offres retenues à chaque page ;
+- **lecture couverte** : `offer_facets` contient tous les champs que lisent
+  l'arbre des métiers et les comptes des filtres ; MongoDB répond depuis
+  l'index sans ouvrir les offres (plusieurs Ko chacune). Aucun champ tableau
+  ne doit y entrer (index multiclé = jamais couvrant).
+
+Vérifier sur la vraie base après un changement : `explain("executionStats")`
+de la requête, étape `IXSCAN` sans `SORT` pour la liste, `PROJECTION_COVERED`
+(ou `totalDocsExamined: 0`) pour les comptes.
 
 ## Authentification
 

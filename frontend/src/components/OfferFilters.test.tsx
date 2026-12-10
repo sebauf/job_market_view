@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import type { OfferFacets } from '@/lib/facet-counts';
 import { parseOfferListParams } from '@/lib/search-params';
 import { OfferFilters } from './OfferFilters';
 
@@ -44,8 +45,17 @@ const TREE = {
   ],
 };
 
-function renderFilters(raw: Record<string, string | string[]> = {}) {
-  return render(<OfferFilters params={parseOfferListParams(raw)} filters={FILTERS} tree={TREE} />);
+const FACETS: OfferFacets = {
+  total: 42,
+  rome: { all: 60, values: [{ value: 'K2303', count: 0 }, { value: 'K2304', count: 40 }, { value: 'M1805', count: 6 }] },
+  region: { all: 50, values: [{ value: '53', count: 42 }] },
+  contract: { all: 45, values: [{ value: 'cdi', count: 42 }] },
+  salaryMin: { all: 48, steps: [{ step: 25000, count: 30 }, { step: 30000, count: 20 }, { step: 40000, count: 5 }] },
+  salaryMax: { all: 48, steps: [{ step: 25000, count: 9 }, { step: 30000, count: 25 }, { step: 40000, count: 44 }] },
+};
+
+function renderFilters(raw: Record<string, string | string[]> = {}, facets: OfferFacets | null = null) {
+  return render(<OfferFilters params={parseOfferListParams(raw)} filters={FILTERS} tree={TREE} facets={facets} />);
 }
 
 function sheet(container: HTMLElement): HTMLElement {
@@ -115,5 +125,35 @@ describe('OfferFilters', () => {
     renderFilters({ q: 'tri', region: '53', rome: 'K23', salaryMin: '30000' });
 
     expect(screen.getByRole('link', { name: 'Effacer' })).toHaveAttribute('href', '/offers?q=tri&region=53');
+  });
+
+  it('affiche pour chaque choix le nombre d’offres qu’il donnerait', () => {
+    const { container } = renderFilters({ region: '53' }, FACETS);
+
+    expect(screen.getByRole('option', { name: 'Toute la France · 50' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Bretagne · 42' })).toHaveProperty('selected', true);
+    expect(screen.getByRole('option', { name: 'CDI · 42' })).toBeInTheDocument();
+    const min = within(sheet(container)).getByRole('combobox', { name: /Au moins/ });
+    expect(within(min).getByRole('option', { name: /30\s000\s€ · 20/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Afficher 42 offres' })).toBeInTheDocument();
+  });
+
+  it('additionne les métiers d’un domaine et estompe un choix sans offre', () => {
+    const { container } = renderFilters({}, FACETS);
+
+    const count = (code: string) => container.querySelector(`[data-facet="rome"][data-value="${code}"]`);
+    expect(count('K')).toHaveTextContent('40');
+    expect(count('K23')).toHaveTextContent('40');
+    expect(count('M')).toHaveTextContent('6');
+    expect(count('K2303')).toHaveAttribute('data-empty');
+    expect(count('K2304')).not.toHaveAttribute('data-empty');
+  });
+
+  it('sans comptes, garde les effectifs de l’arbre et des listes sans nombre', () => {
+    const { container } = renderFilters();
+
+    expect(screen.getByRole('option', { name: 'Bretagne' })).toBeInTheDocument();
+    expect(container.querySelector('[data-facet="rome"][data-value="K"]')).toHaveTextContent('95');
+    expect(screen.getByRole('button', { name: 'Afficher les offres' })).toBeInTheDocument();
   });
 });

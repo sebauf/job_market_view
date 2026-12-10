@@ -1,6 +1,7 @@
 import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { authAs, closeApp, createTestApp, jsonOf } from 'src/testing/http';
 import { OfferReadModel } from '../application/ports/offer.read-model';
+import { GetOfferFacetsQuery } from '../application/queries/get-offer-facets.query';
 import { GetOfferQuery } from '../application/queries/get-offer.query';
 import { SearchOffersQuery } from '../application/queries/search-offers.query';
 import { FakeOfferReadModel } from '../testing/fakes';
@@ -18,7 +19,7 @@ describe('Offers — API', () => {
     offers = new FakeOfferReadModel();
     app = await createTestApp({
       controllers: [OffersController],
-      providers: [SearchOffersQuery, GetOfferQuery, { provide: OfferReadModel, useValue: offers }],
+      providers: [SearchOffersQuery, GetOfferQuery, GetOfferFacetsQuery, { provide: OfferReadModel, useValue: offers }],
     });
   });
 
@@ -71,5 +72,26 @@ describe('Offers — API', () => {
 
     expect(response.statusCode).toBe(200);
     expect(jsonOf<{ franceTravailUrl: string }>(response).franceTravailUrl).toContain('201ABCD');
+  });
+
+  it('renvoie les comptes par choix de filtre, paliers de salaire de l’app compris', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/v1/offers/facets?rome=K23&salaryMin=30000',
+      headers: authAs(),
+    });
+
+    expect(response.statusCode).toBe(200);
+    const body = jsonOf<{ total: number; salaryMin: { steps: { step: number }[] } }>(response);
+    expect(body.total).toBe(1);
+    expect(body.salaryMin.steps[0].step).toBe(20000);
+    expect(offers.lastSearch?.romeCodes.map((code) => code.value)).toEqual(['K23']);
+  });
+
+  it('valide les paramètres des comptes comme ceux de la recherche', async () => {
+    const response = await app.inject({ method: 'GET', url: '/api/v1/offers/facets?rome=K230', headers: authAs() });
+
+    expect(response.statusCode).toBe(400);
+    expect(jsonOf<{ code: string }>(response).code).toBe('INVALID_ROME_CODE');
   });
 });

@@ -85,6 +85,49 @@ export class OfferSearch {
   get skip(): number {
     return (this.page - 1) * this.pageSize;
   }
+
+  /**
+   * La même recherche **sans** le critère `facet` : base du compte de chaque
+   * choix de ce critère (« combien d'offres si je choisis X, les autres
+   * filtres restant tels quels »). Pour le salaire, seule la borne concernée
+   * tombe : les paliers du minimum se comptent sous le maximum choisi.
+   */
+  without(facet: OfferFacet): OfferSearch {
+    const salary = this.salary === null ? null : withoutSalaryBound(this.salary, facet);
+    return new OfferSearch(
+      this.text,
+      facet === 'rome' ? [] : this.romeCodes,
+      facet === 'region' ? null : this.regionCode,
+      facet === 'contract' ? null : this.contract,
+      salary,
+      1,
+      this.pageSize,
+    );
+  }
+
+  /** Clé stable des critères (page exclue) : deux recherches équivalentes ont la même. */
+  get criteriaKey(): string {
+    return JSON.stringify([
+      this.text,
+      this.romeCodes.map((code) => code.value).sort(),
+      this.regionCode?.value ?? null,
+      this.contract,
+      this.salary?.min ?? null,
+      this.salary?.max ?? null,
+    ]);
+  }
+}
+
+/** Critères qui ont des comptes par choix dans les filtres de l'app. */
+export const OFFER_FACETS = ['rome', 'region', 'contract', 'salaryMin', 'salaryMax'] as const;
+export type OfferFacet = (typeof OFFER_FACETS)[number];
+
+function withoutSalaryBound(salary: SalaryRange, facet: OfferFacet): SalaryRange | null {
+  const range = {
+    min: facet === 'salaryMin' ? null : salary.min,
+    max: facet === 'salaryMax' ? null : salary.max,
+  };
+  return range.min === null && range.max === null ? null : range;
 }
 
 function isBlank(value: unknown): boolean {

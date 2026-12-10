@@ -26,17 +26,54 @@ interface IndexDefinition {
 }
 
 export const REQUIRED_INDEXES: readonly IndexDefinition[] = [
+  // Liste des offres : tri `payload.dateCreation` décroissant puis `_id`
+  // (départage stable des pages). Le tri n'est lu dans l'index que si **toutes**
+  // ses clés y figurent, dans cet ordre, après les égalités du filtre : sans
+  // `_id`, MongoDB triait en mémoire tout le stock ouvert à chaque page.
   {
     collection: 'offers',
-    keys: { status: 1, 'payload.dateCreation': -1 },
-    name: 'status_dateCreation',
-    reason: 'liste des offres ouvertes, les plus récentes d’abord',
+    keys: { status: 1, 'payload.dateCreation': -1, _id: 1 },
+    name: 'status_dateCreation_id',
+    reason: 'liste des offres ouvertes, les plus récentes d’abord, sans tri en mémoire',
   },
   {
     collection: 'offers',
-    keys: { status: 1, 'normalized.location.regionCode': 1, 'payload.dateCreation': -1 },
-    name: 'status_region_dateCreation',
-    reason: 'liste et agrégats filtrés par région',
+    keys: { status: 1, 'normalized.location.regionCode': 1, 'payload.dateCreation': -1, _id: 1 },
+    name: 'status_region_dateCreation_id',
+    reason: 'liste filtrée par région ; périmètre régional des agrégats',
+  },
+  {
+    collection: 'offers',
+    keys: { status: 1, 'payload.romeCode': 1, 'payload.dateCreation': -1, _id: 1 },
+    name: 'status_rome_dateCreation_id',
+    reason: 'liste filtrée par métier, domaine ou grand domaine (égalité ou préfixe)',
+  },
+  {
+    collection: 'offers',
+    keys: { status: 1, 'normalized.contract.category': 1, 'payload.dateCreation': -1, _id: 1 },
+    name: 'status_contract_dateCreation_id',
+    reason: 'liste filtrée par type de contrat',
+  },
+  // Index « couvrant » : il contient tous les champs que lisent l'arbre des
+  // métiers et les comptes par choix de filtre. MongoDB répond alors depuis
+  // l'index seul (plan PROJECTION_COVERED), sans ouvrir les documents, qui
+  // pèsent plusieurs Ko (payload brut, compressé). Aucun champ tableau : un
+  // index multiclé ne peut jamais couvrir une lecture : c'est pourquoi le
+  // salaire y figure par le champ plat `comparableSalary` du pipeline, et non
+  // par les drapeaux (`normalized.salary.flags`, un tableau).
+  {
+    collection: 'offers',
+    keys: {
+      status: 1,
+      'payload.romeCode': 1,
+      'normalized.location.regionCode': 1,
+      'normalized.contract.category': 1,
+      'normalized.comparableSalary.min': 1,
+      'normalized.comparableSalary.max': 1,
+      'payload.romeLibelle': 1,
+    },
+    name: 'offer_facets',
+    reason: 'arbre des métiers et comptes des filtres lus dans l’index seul',
   },
   {
     collection: 'offers',
@@ -75,6 +112,17 @@ export const REQUIRED_INDEXES: readonly IndexDefinition[] = [
 ];
 
 /**
+ * Index remplacés par une version plus complète de `REQUIRED_INDEXES`,
+ * supprimés au démarrage **après** la création de leur remplaçant (la liste
+ * n'est jamais sans index pendant l'échange). Leur préfixe est couvert par
+ * le remplaçant : les garder ne ferait que ralentir les écritures.
+ */
+export const OBSOLETE_INDEXES: readonly { collection: string; name: string; replacedBy: string }[] = [
+  { collection: 'offers', name: 'status_dateCreation', replacedBy: 'status_dateCreation_id' },
+  { collection: 'offers', name: 'status_region_dateCreation', replacedBy: 'status_region_dateCreation_id' },
+];
+
+/**
  * Compression des collections d'offres, **copie** de `ZSTD_STORAGE_ENGINE`
  * (pipeline/src/collect/store.py, qui en donne l'origine : mesure de la base
  * de production, 2 à 3 fois moins de disque que snappy). À garder alignées.
@@ -107,8 +155,8 @@ export async function ensureCompressedCollections(db: Db): Promise<string[]> {
 }
 
 /**
- * Crée les collections d'offres en zstd si besoin, puis les index manquants.
- * Renvoie les noms des index effectivement créés.
+ * Crée les collections d'offres en zstd si besoin, puis les index manquants,
+ * puis supprime les index remplacés. Renvoie les noms des index créés.
  */
 export async function ensureIndexes(db: Db): Promise<string[]> {
   await ensureCompressedCollections(db);
@@ -118,7 +166,19 @@ export async function ensureIndexes(db: Db): Promise<string[]> {
     await db.collection(index.collection).createIndex(index.keys, { ...index.options, name: index.name });
     created.push(`${index.collection}.${index.name}`);
   }
+  await dropObsoleteIndexes(db);
   return created;
+}
+
+/** Supprime les index de `OBSOLETE_INDEXES` encore présents ; renvoie leurs noms. */
+export async function dropObsoleteIndexes(db: Db): Promise<string[]> {
+  const dropped: string[] = [];
+  for (const index of OBSOLETE_INDEXES) {
+    if (!(await indexExists(db, index.collection, index.name))) continue;
+    await db.collection(index.collection).dropIndex(index.name);
+    dropped.push(`${index.collection}.${index.name}`);
+  }
+  return dropped;
 }
 
 /** Code Mongo d'une collection inexistante. */

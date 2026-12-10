@@ -1,4 +1,10 @@
-import { OfferDetailView, OfferPageView, OfferReadModel, OfferSummaryView } from '../application/ports/offer.read-model';
+import {
+  OfferDetailView,
+  OfferFacetsView,
+  OfferPageView,
+  OfferReadModel,
+  OfferSummaryView,
+} from '../application/ports/offer.read-model';
 import { OfferId } from '../domain/offer-id';
 import { OfferSearch } from '../domain/offer-search';
 
@@ -53,6 +59,13 @@ export class FakeOfferReadModel extends OfferReadModel {
   async search(search: OfferSearch): Promise<OfferPageView> {
     this.lastSearch = search;
     return this.page;
+  }
+
+  async facets(search: OfferSearch, salarySteps: readonly number[]): Promise<OfferFacetsView> {
+    this.lastSearch = search;
+    const empty = { all: 0, values: [] };
+    const steps = { all: 0, steps: salarySteps.map((step) => ({ step, count: 0 })) };
+    return { total: this.page.total, rome: empty, region: empty, contract: empty, salaryMin: steps, salaryMax: steps };
   }
 
   async findById(id: OfferId): Promise<OfferDetailView | null> {

@@ -1,14 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Collection, Db } from 'mongodb';
+import { TtlCache } from 'src/shared/infrastructure/cache/ttl-cache';
+import { CLOCK, Clock } from 'src/shared/infrastructure/clock/clock';
 import { MONGO_DB } from 'src/shared/infrastructure/mongo/mongo.tokens';
 import {
   OfferDetailView,
+  OfferFacetsView,
   OfferPageView,
   OfferReadModel,
 } from '../application/ports/offer.read-model';
 import { OfferId } from '../domain/offer-id';
 import { OfferSearch } from '../domain/offer-search';
 import { OfferDocument } from './offer.document';
+import { countByPipeline, salaryStepsPipeline, toStepCounts, toValueCounts } from './offer.facets';
 import { offerSearchFilter } from './offer.filter';
 import { toOfferDetail, toOfferSummary } from './offer.mapper';
 
@@ -18,13 +22,22 @@ import { toOfferDetail, toOfferSummary } from './offer.mapper';
  */
 const SUMMARY_PROJECTION = { 'payload.description': 0 } as const;
 
+/**
+ * Durée de vie des comptes par choix en mémoire : 10 minutes, comme les
+ * agrégats du marché (le stock ne change qu'une fois par nuit). Une même
+ * combinaison de filtres, rouverte ou partagée, ne refait pas les calculs.
+ */
+export const FACETS_CACHE_TTL_MS = 10 * 60 * 1000;
+
 @Injectable()
 export class MongoOfferReadModel extends OfferReadModel {
   private readonly offers: Collection<OfferDocument>;
+  private readonly facetsCache: TtlCache;
 
-  constructor(@Inject(MONGO_DB) db: Db) {
+  constructor(@Inject(MONGO_DB) db: Db, @Inject(CLOCK) clock: Clock) {
     super();
     this.offers = db.collection<OfferDocument>('offers');
+    this.facetsCache = new TtlCache(FACETS_CACHE_TTL_MS, clock);
   }
 
   async search(search: OfferSearch): Promise<OfferPageView> {
@@ -41,6 +54,31 @@ export class MongoOfferReadModel extends OfferReadModel {
       this.offers.countDocuments(filter),
     ]);
     return { items: docs.map(toOfferSummary), total };
+  }
+
+  /**
+   * Six requêtes en parallèle (total, métiers, régions, contrats, deux bornes
+   * de salaire), chacune servie par l'index couvrant `offer_facets`.
+   */
+  facets(search: OfferSearch, salarySteps: readonly number[]): Promise<OfferFacetsView> {
+    return this.facetsCache.get(`${search.criteriaKey}|${salarySteps.join(',')}`, async () => {
+      const [total, rome, region, contract, salaryMin, salaryMax] = await Promise.all([
+        this.offers.countDocuments(offerSearchFilter(search)),
+        this.offers.aggregate(countByPipeline(search, 'rome')).toArray(),
+        this.offers.aggregate(countByPipeline(search, 'region')).toArray(),
+        this.offers.aggregate(countByPipeline(search, 'contract')).toArray(),
+        this.offers.aggregate(salaryStepsPipeline(search, 'salaryMin', salarySteps)).toArray(),
+        this.offers.aggregate(salaryStepsPipeline(search, 'salaryMax', salarySteps)).toArray(),
+      ]);
+      return {
+        total,
+        rome: toValueCounts(rome),
+        region: toValueCounts(region),
+        contract: toValueCounts(contract),
+        salaryMin: toStepCounts(salaryMin[0], salarySteps),
+        salaryMax: toStepCounts(salaryMax[0], salarySteps),
+      };
+    });
   }
 
   async findById(id: OfferId): Promise<OfferDetailView | null> {

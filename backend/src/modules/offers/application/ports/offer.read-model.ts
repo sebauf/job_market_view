@@ -58,6 +58,30 @@ export interface OfferPageView {
   total: number;
 }
 
+/** Effectif par choix d'un critère, compté sans ce critère (cf. `OfferSearch.without`). */
+export interface FacetCountsView {
+  /** Offres retenues quand ce critère vaut « tous ». */
+  all: number;
+  values: { value: string; count: number }[];
+}
+
+export interface SalaryStepCountsView {
+  all: number;
+  steps: { step: number; count: number }[];
+}
+
+/** Nombre d'offres que donnerait chaque choix des filtres, les autres restant tels quels. */
+export interface OfferFacetsView {
+  /** Offres retenues par la recherche entière. */
+  total: number;
+  /** Par code métier (5 caractères) ; un domaine se compte en sommant ses métiers. */
+  rome: FacetCountsView;
+  region: FacetCountsView;
+  contract: FacetCountsView;
+  salaryMin: SalaryStepCountsView;
+  salaryMax: SalaryStepCountsView;
+}
+
 /**
  * Port de lecture des offres, implémenté sur MongoDB dans `infrastructure/`.
  * Classe abstraite plutôt qu'interface : elle sert aussi de jeton d'injection
@@ -65,6 +89,8 @@ export interface OfferPageView {
  */
 export abstract class OfferReadModel {
   abstract search(search: OfferSearch): Promise<OfferPageView>;
+  /** Comptes par choix de filtre pour `search` (page ignorée), paliers de salaire `salarySteps`. */
+  abstract facets(search: OfferSearch, salarySteps: readonly number[]): Promise<OfferFacetsView>;
   /** Offre ouverte ou fermée ; `null` si la collecte ne l'a jamais vue. */
   abstract findById(id: OfferId): Promise<OfferDetailView | null>;
 }
