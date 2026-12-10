@@ -41,6 +41,16 @@ ses adresses ou une personne. Aucune session consolidée pour l'instant
   écrans par région restent calculés à la demande (choix : valider la
   photographie avant de basculer). Règle d'exclusion des salaires dupliquée
   pipeline/backend, à garder alignée.
+- **Stockage des offres** (2026-12-10) : `offers` et `offers_raw` en
+  compression zstd (2 à 3 fois moins de disque que snappy, mesuré sur une base
+  réelle de l'ordre du Go), créées explicitement avant toute écriture par le
+  pipeline (`ensure_collections`) et par le backend (`ensureCompressedCollections`,
+  plutôt que de différer ses index : sans index texte, la recherche
+  échouerait jusqu'au redémarrage suivant). Rétention de `offers_raw` ramenée
+  de 30 à 14 jours. Motif : croissance disque estimée à ~25 Go/an, disque
+  partagé avec item_scrapper. mongomock refuse l'option `storageEngine` :
+  les tests espionnent `create_collection` (fixture
+  `created_collection_options`).
 - Les index du backend sont créés sans bloquer le démarrage (différence
   voulue avec item_scrapper) : l'index texte sur tout le stock dépasserait le
   délai de la sonde de vivacité.

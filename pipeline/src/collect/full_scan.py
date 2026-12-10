@@ -25,7 +25,7 @@ from src.clock import naive_utc_now
 from src.collect.close_offers import FULL_SCAN, close_missing_offers
 from src.collect.scan import OfferSearch, ScanProgress, scan_slices
 from src.collect.slicing import root_slices
-from src.collect.store import ensure_indexes, save_offers
+from src.collect.store import ensure_collections, ensure_indexes, save_offers
 
 log = logging.getLogger(__name__)
 
@@ -71,6 +71,7 @@ def is_complete(progress: ScanProgress, distinct_offers: int, expected_total: in
 
 def run_full_scan(db: Database, client: FullScanClient, now: datetime) -> ScanResult:
     scan_id = f"{FULL_SCAN}-{now:%Y%m%dT%H%M%S}-{uuid.uuid4().hex[:6]}"
+    ensure_collections(db)  # avant ensure_indexes, qui créerait les collections en snappy
     ensure_indexes(db)
     db.ingestion_runs.insert_one({"_id": scan_id, "kind": FULL_SCAN, "startedAt": now, "complete": False})
 

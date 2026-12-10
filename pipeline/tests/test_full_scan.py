@@ -5,6 +5,7 @@ from conftest import FakeOfferApi, offers_spread
 from src.collect.full_scan import run_full_scan
 from src.collect.slicing import root_slices
 from src.collect.full_scan import ROOT_WINDOW, SCAN_LOOKBACK
+from src.collect.store import ZSTD_STORAGE_ENGINE
 
 
 def test_balayage_complet_enregistre_et_toutes_les_offres_ecrites(db, now):
@@ -16,6 +17,12 @@ def test_balayage_complet_enregistre_et_toutes_les_offres_ecrites(db, now):
     run = db.ingestion_runs.find_one({"_id": result.scan_id})
     assert run["complete"] is True and run["coverageRatio"] == 1.0
     assert run["failedSlices"] == [] and "finishedAt" in run
+
+
+def test_le_balayage_cree_les_collections_d_offres_en_zstd_avant_d_ecrire(db, now, created_collection_options):
+    run_full_scan(db, FakeOfferApi(offers_spread(10, now - timedelta(days=5), timedelta(hours=1))), now)
+    assert created_collection_options["offers"] == {"storageEngine": ZSTD_STORAGE_ENGINE}
+    assert created_collection_options["offers_raw"] == {"storageEngine": ZSTD_STORAGE_ENGINE}
 
 
 def test_offres_trop_anciennes_rendent_le_balayage_incomplet(db, now):

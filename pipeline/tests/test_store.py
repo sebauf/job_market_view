@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from conftest import make_offer
 
 from src.collect.close_offers import close_missing_offers
-from src.collect.store import save_offers
+from src.collect.store import ZSTD_STORAGE_ENGINE, ensure_collections, ensure_indexes, save_offers
 
 T = datetime(2026, 12, 1, 8, 0)
 
@@ -67,3 +67,26 @@ class TestFermeture:
         save_offers(db, [make_offer("A1", T)], "s9", now + timedelta(days=5))
         stored = db.offers.find_one({"_id": "A1"})
         assert (stored["status"], stored["closedAt"]) == ("open", None)
+
+
+def test_une_base_neuve_cree_offers_et_offers_raw_en_zstd(db, created_collection_options):
+    ensure_collections(db)
+    assert created_collection_options == {
+        "offers": {"storageEngine": ZSTD_STORAGE_ENGINE},
+        "offers_raw": {"storageEngine": ZSTD_STORAGE_ENGINE},
+    }
+    assert ZSTD_STORAGE_ENGINE == {"wiredTiger": {"configString": "block_compressor=zstd"}}
+
+
+def test_une_collection_existante_est_laissee_telle_quelle(db, created_collection_options):
+    db.offers.insert_one({"_id": "A1"})  # création implicite, comme une base d'avant zstd
+    ensure_collections(db)
+    assert set(created_collection_options) == {"offers_raw"}
+    assert db.offers.find_one({"_id": "A1"}) == {"_id": "A1"}
+
+
+def test_creer_les_collections_deux_fois_est_sans_effet(db, created_collection_options):
+    ensure_collections(db)
+    ensure_collections(db)
+    ensure_indexes(db)
+    assert set(created_collection_options) == {"offers", "offers_raw"}

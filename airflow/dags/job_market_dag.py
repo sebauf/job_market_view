@@ -1,4 +1,4 @@
-"""Balayage quotidien des offres France Travail, normalisation, puis purge du brut ancien.
+"""Balayage quotidien des offres France Travail, normalisation, puis purge du brut de plus de 14 jours.
 
 Ce fichier tourne dans l'Airflow **partagé** hébergé par item_scrapper, sans
 y être recopié : la CI de ce dépôt le publie dans une petite « image de DAG »
@@ -120,7 +120,7 @@ with DAG(
     dag_id=f"{DAG_ID_PREFIX}full_scan",
     description=(
         "France Travail : balayage complet des offres -> offers, normalisation, "
-        "statistiques quotidiennes par métier et département, purge de offers_raw"
+        "statistiques quotidiennes par métier et département, purge de offers_raw > 14 jours"
     ),
     default_args={"owner": "job_market_view", "retries": 1, "retry_delay": timedelta(minutes=30)},
     schedule="30 2 * * *",

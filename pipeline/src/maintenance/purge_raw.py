@@ -4,10 +4,7 @@
 
 Seule suppression de données du pipeline. Le brut sert à recalculer le
 raffinage après un changement de règle ; au-delà de `RAW_RETENTION_DAYS`, la
-dernière version de chaque offre reste dans `offers`. Raison du délai court :
-le volume MongoDB est partagé avec item_scrapper et fait 5 Gi, alors que le
-brut national représente de l'ordre de 10 à 50 Go par an (estimation à
-mesurer).
+dernière version de chaque offre reste dans `offers`.
 """
 import logging
 import sys
@@ -19,7 +16,12 @@ from src.clock import naive_utc_now
 
 log = logging.getLogger(__name__)
 
-RAW_RETENTION_DAYS = 30
+# 14 jours. `offers_raw` ne sert qu'à recalculer la normalisation après un
+# changement de règle, ce qui se fait dans les jours qui suivent : deux
+# semaines suffisent. Le disque MongoDB est partagé avec item_scrapper ; passer
+# de 30 à 14 jours ramène le plafond du brut d'environ 2 Go à environ 1 Go non
+# compressé (mesure de la base de production, 2026-12-10).
+RAW_RETENTION_DAYS = 14
 
 
 def purge_raw(db: Database, now: datetime) -> int:
