@@ -13,6 +13,9 @@ const shortDate = new Intl.DateTimeFormat('fr-FR', { timeZone: DISPLAY_TIME_ZONE
 // afficher en UTC évite qu'un 1er du mois à 0 h devienne le mois précédent.
 const month = new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', month: 'short', year: 'numeric' });
 const monthShort = new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', month: 'short' });
+// Jours de photographie (`AAAA-MM-JJ`) : déjà des jours de Paris côté pipeline,
+// affichés tels quels (UTC) pour ne pas glisser d'un jour.
+const day = new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'short' });
 const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 const count = new Intl.NumberFormat('fr-FR');
 const percent = new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFractionDigits: 0 });
@@ -62,4 +65,15 @@ export function formatSalaryRange(min: number | null, max: number | null): strin
   if (min === null && max === null) return null;
   if (min === null || max === null || min === max) return formatEuros((min ?? max) as number);
   return `${count.format(Math.round(min))} – ${formatEuros(max)}`;
+}
+
+/** « 2026-12-10 » → « 10 déc. », jour d'une photographie quotidienne. */
+export function formatDay(isoDay: string): string {
+  return day.format(new Date(`${isoDay}T00:00:00Z`));
+}
+
+/** Durée en jours : « 12 j », « 0,5 j » sous deux jours. */
+export function formatDays(days: number): string {
+  const digits = days < 2 ? 1 : 0;
+  return `${days.toLocaleString('fr-FR', { maximumFractionDigits: digits, minimumFractionDigits: 0 })} j`;
 }

@@ -18,6 +18,8 @@ export interface OfferListParams {
 
 const ROME = /^[A-Na-n]\d{4}$/;
 const REGION = /^\d{2}$/;
+// Département INSEE : deux chiffres, 2A/2B (Corse), 971 à 978 (outre-mer).
+const DEPARTEMENT = /^(\d{2}|2[ABab]|97[1-8])$/;
 const CONTRACT = /^[a-z_]{1,20}$/;
 const MAX_TEXT = 100;
 
@@ -33,6 +35,10 @@ function matching(value: string | null, pattern: RegExp): string | null {
 
 export function parseRome(raw: string | string[] | undefined): string | null {
   return matching(first(raw), ROME)?.toUpperCase() ?? null;
+}
+
+export function parseDepartement(raw: string | string[] | undefined): string | null {
+  return matching(first(raw), DEPARTEMENT)?.toUpperCase() ?? null;
 }
 
 export function parseRegion(raw: string | string[] | undefined): string | null {

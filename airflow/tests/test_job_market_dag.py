@@ -42,15 +42,21 @@ def test_le_dag_quotidien_est_declare(dag_bag):
     assert dag.catchup is False
 
 
-def test_normalisation_et_purge_suivent_le_balayage(dag_bag):
+def test_normalisation_statistiques_et_purge_suivent_le_balayage(dag_bag):
     dag = dag_bag.dags.get(DAG_ID)
-    assert set(dag.task_ids) == {"full_scan", "normalize", "purge_raw"}
+    assert set(dag.task_ids) == {"full_scan", "normalize", "market_stats", "purge_raw"}
     assert dag.get_task("full_scan").downstream_task_ids == {"normalize", "purge_raw"}
+    assert dag.get_task("normalize").downstream_task_ids == {"market_stats"}
 
 
 def test_la_normalisation_tourne_meme_si_le_balayage_echoue(dag_bag):
     normalize = dag_bag.dags.get(DAG_ID).get_task("normalize")
     assert normalize.trigger_rule == "all_done"
+
+
+def test_les_statistiques_tournent_meme_si_une_etape_precedente_echoue(dag_bag):
+    market_stats = dag_bag.dags.get(DAG_ID).get_task("market_stats")
+    assert market_stats.trigger_rule == "all_done"
 
 
 def test_chaque_tache_lance_un_module_du_pipeline(dag_bag):

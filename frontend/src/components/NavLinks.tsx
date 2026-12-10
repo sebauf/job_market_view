@@ -28,6 +28,11 @@ const links = [
     label: 'Régions',
     icon: 'M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11zm0-8a3 3 0 100-6 3 3 0 000 6z',
   },
+  {
+    href: '/departements',
+    label: 'Départements',
+    icon: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zm0 0v14m6-12v14',
+  },
 ];
 
 export function isActive(linkHref: string, pathname: string): boolean {

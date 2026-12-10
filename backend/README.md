@@ -21,6 +21,10 @@ npm test                           # Jest — domaine, queries, API HTTP, sans b
 | `GET /market/jobs?region&limit` | métiers ROME classés par offres ouvertes |
 | `GET /market/salary-trend?rome&region` | salaire médian par mois de publication, 12 mois |
 | `GET /market/regions?rome` | offres ouvertes et salaire médian par région |
+| `GET /market/daily/snapshot?rome&departement` | photographie du jour d'un périmètre : offres ouvertes, nouvelles et fermées depuis la veille, âge et durée de vie (médiane, quartiles), salaire (médiane, quartiles) |
+| `GET /market/daily/departements?rome` | départements classés par offres ouvertes, pour un métier ou tous |
+| `GET /market/daily/jobs?departement&limit` | métiers classés par offres ouvertes, dans un département ou France entière |
+| `GET /market/daily/history?rome&departement&days` | évolution jour par jour d'un périmètre (90 jours par défaut, 400 au plus) |
 | `GET /market/filters` | régions et contrats proposés dans les filtres, date des données |
 | `GET /health/live`, `/health/ready` | sondes Kubernetes (publiques) |
 
@@ -43,6 +47,17 @@ Paramètre inconnu ou mal formé → 400 avec un `code` stable (`INVALID_ROME_CO
   `beforeCollection` (seules les offres encore en ligne à ce moment-là y
   figurent).
 - **Date des données** (`dataAsOf`) : début du dernier balayage complet.
+
+## Photographie quotidienne (`market_stats_daily`)
+
+Les routes `/market/daily/*` lisent la photographie écrite chaque nuit par le
+pipeline (`pipeline/src/aggregate/market_stats.py`, définitions dans
+`pipeline/README.md`) : aucune agrégation, une lecture indexée par écran,
+même cache de 10 minutes. Le salaire (médiane **et** quartiles) est masqué
+sous 30 offres comme ailleurs ; l'ancienneté ne l'est jamais, l'effectif
+l'accompagne. La règle d'exclusion des salaires existe en deux exemplaires :
+`salary-policy.ts` (écrans à la demande) et `pipeline/src/aggregate/salary_value.py`
+(photographie) — changer l'une impose de changer l'autre.
 
 ## Agrégats calculés à la demande
 

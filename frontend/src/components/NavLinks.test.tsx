@@ -17,10 +17,10 @@ function renderAt(pathname: string) {
 }
 
 describe('NavLinks', () => {
-  it('rend les quatre onglets, en desktop et en mobile', () => {
+  it('rend les cinq onglets, en desktop et en mobile', () => {
     renderAt('/');
 
-    expect(screen.getAllByRole('link')).toHaveLength(8);
+    expect(screen.getAllByRole('link')).toHaveLength(10);
   });
 
   it.each([
@@ -29,6 +29,7 @@ describe('NavLinks', () => {
     ['/offers/201ABCD', 'Offres'],
     ['/jobs/K2304', 'Métiers'],
     ['/regions', 'Régions'],
+    ['/departements/69', 'Départements'],
   ])('marque %s comme relevant de « %s »', (pathname, label) => {
     renderAt(pathname);
 

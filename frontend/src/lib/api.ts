@@ -36,6 +36,14 @@ export type SalaryTrendPoint = Schemas['SalaryTrendPointResponse'];
 export type RegionBreakdown = Schemas['RegionBreakdownResponse'];
 export type RegionRow = Schemas['RegionResponse'];
 export type MarketFilters = Schemas['MarketFiltersResponse'];
+export type DailyFigures = Schemas['DailyFiguresResponse'];
+export type DailySnapshot = Schemas['DailySnapshotResponse'];
+export type DepartementBreakdown = Schemas['DepartementBreakdownResponse'];
+export type DepartementStats = Schemas['DepartementStatsResponse'];
+export type DailyJobs = Schemas['DailyJobsResponse'];
+export type DailyJob = Schemas['DailyJobResponse'];
+export type DailyHistory = Schemas['DailyHistoryResponse'];
+export type DailyHistoryPoint = Schemas['DailyHistoryPointResponse'];
 
 const BASE_URL = process.env.BACKEND_URL ?? 'http://localhost:3001';
 const API = `${BASE_URL}/api/v1`;
@@ -128,6 +136,28 @@ export function getRegions(params: { rome?: string | null } = {}): Promise<Regio
 
 export function getFilters(): Promise<MarketFilters> {
   return request('/market/filters');
+}
+
+/** Périmètre de la photographie quotidienne : métier, département, les deux ou aucun. */
+export interface DailyScope {
+  rome?: string | null;
+  departement?: string | null;
+}
+
+export function getDailySnapshot(scope: DailyScope = {}): Promise<DailySnapshot> {
+  return request(`/market/daily/snapshot${query({ rome: scope.rome, departement: scope.departement })}`);
+}
+
+export function getDepartements(params: { rome?: string | null } = {}): Promise<DepartementBreakdown> {
+  return request(`/market/daily/departements${query(params)}`);
+}
+
+export function getDailyJobs(params: { departement?: string | null; limit?: number } = {}): Promise<DailyJobs> {
+  return request(`/market/daily/jobs${query(params)}`);
+}
+
+export function getDailyHistory(scope: DailyScope & { days?: number } = {}): Promise<DailyHistory> {
+  return request(`/market/daily/history${query({ rome: scope.rome, departement: scope.departement, days: scope.days })}`);
 }
 
 /** `queryString` est produit par `buildOfferQueryString` (lib/search-params.ts), donc déjà normalisé. */

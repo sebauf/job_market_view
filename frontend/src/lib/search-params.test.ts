@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildOfferQueryString, parseOfferListParams, parseRegion, parseRome } from './search-params';
+import { buildOfferQueryString, parseDepartement, parseOfferListParams, parseRegion, parseRome } from './search-params';
 
 describe('paramètres d’URL', () => {
   it('lit une recherche complète', () => {
@@ -21,6 +21,17 @@ describe('paramètres d’URL', () => {
   it('prend la première valeur d’un paramètre répété', () => {
     expect(parseRome(['K2304', 'D1102'])).toBe('K2304');
     expect(parseRegion(undefined)).toBeNull();
+  });
+
+  it.each([
+    ['69', '69'],
+    ['2a', '2A'],
+    ['974', '974'],
+    ['979', null],
+    ['unknown', null],
+    [undefined, null],
+  ])('lit le département %p', (raw, expected) => {
+    expect(parseDepartement(raw)).toBe(expected);
   });
 
   it('reconstruit une URL sans filtre vide ni page 1', () => {

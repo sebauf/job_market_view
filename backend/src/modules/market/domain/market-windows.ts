@@ -8,6 +8,14 @@ export const SALARY_TREND_MONTHS = 12;
 export const DEFAULT_TOP_JOBS = 20;
 export const MAX_TOP_JOBS = 100;
 
+/**
+ * Profondeur par défaut et maximale des courbes quotidiennes, en jours : un
+ * trimestre se lit d'un coup d'œil sur un téléphone ; 400 jours couvrent une
+ * année entière, pour comparer un mois à celui de l'an passé.
+ */
+export const DEFAULT_HISTORY_DAYS = 90;
+export const MAX_HISTORY_DAYS = 400;
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Début de la fenêtre récente. */
@@ -37,4 +45,20 @@ export function parseTopJobsLimit(raw: unknown): number {
     throw new InvalidMarketParameter(`limit doit être un entier entre 1 et ${MAX_TOP_JOBS}`);
   }
   return value;
+}
+
+/** Nombre de jours de courbe demandé, borné. */
+export function parseHistoryDays(raw: unknown): number {
+  if (raw === undefined || raw === null || raw === '') return DEFAULT_HISTORY_DAYS;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 1 || value > MAX_HISTORY_DAYS) {
+    throw new InvalidMarketParameter(`days doit être un entier entre 1 et ${MAX_HISTORY_DAYS}`);
+  }
+  return value;
+}
+
+/** Premier jour (`AAAA-MM-JJ`) d'une courbe de `days` jours finissant le jour `lastDate`, inclus. */
+export function historyStartDate(lastDate: string, days: number): string {
+  const end = new Date(`${lastDate}T00:00:00Z`);
+  return new Date(end.getTime() - (days - 1) * DAY_MS).toISOString().slice(0, 10);
 }

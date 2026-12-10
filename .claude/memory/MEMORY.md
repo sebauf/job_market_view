@@ -34,6 +34,13 @@ ses adresses ou une personne. Aucune session consolidée pour l'instant
   manuelle dans l'image d'item_scrapper abandonnée (couplage des releases).
   Image de DAG fixée par digest dans le déploiement d'Airflow ; elle embarque
   le digest du pipeline, pour qu'un seul geste déploie ou annule les deux.
+- **Statistiques par métier et département** (2026-12-10) : photographie
+  quotidienne `market_stats_daily` écrite par le pipeline (tâche
+  `market_stats` après `normalize`, `all_done`), conservée sans limite, quatre
+  niveaux additifs (France, ROME, département, ROME × département). Les
+  écrans par région restent calculés à la demande (choix : valider la
+  photographie avant de basculer). Règle d'exclusion des salaires dupliquée
+  pipeline/backend, à garder alignée.
 - Les index du backend sont créés sans bloquer le démarrage (différence
   voulue avec item_scrapper) : l'index texte sur tout le stock dépasserait le
   délai de la sonde de vivacité.

@@ -1,4 +1,5 @@
 import { contractCategoryLabel, parseContractCategory } from './contract-category';
+import { DepartementCode } from './departement-code';
 import { RegionCode } from './region-code';
 import { RomeCode } from './rome-code';
 
@@ -19,6 +20,16 @@ describe('RegionCode', () => {
 
   it.each([['1'], ['2A'], ['011'], [undefined]])('refuse %p', (raw) => {
     expect(() => RegionCode.create(raw)).toThrow(/Code de région invalide/);
+  });
+});
+
+describe('DepartementCode', () => {
+  it.each([['69', '69'], [' 2a ', '2A'], ['974', '974']])('accepte %p', (raw, expected) => {
+    expect(DepartementCode.create(raw).value).toBe(expected);
+  });
+
+  it.each([['6'], ['2C'], ['979'], ['unknown'], [undefined]])('refuse %p', (raw) => {
+    expect(() => DepartementCode.create(raw)).toThrow(/Code de département invalide/);
   });
 });
 
