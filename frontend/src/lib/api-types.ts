@@ -288,7 +288,13 @@ export interface components {
             /** @example 201ABCD */
             id: string;
             title: string;
+            /** @description Nom publié ; `null` si l’offre ne le donne pas */
             company: string | null;
+            /**
+             * @description Sans nom d’entreprise : partenaire qui a transmis l’offre, sinon `null`
+             * @example DIRECTEMPLOI
+             */
+            companyVia: string | null;
             /** @example 69 - Lyon 3e Arrondissement */
             place: string | null;
             /** @example Auvergne-Rhône-Alpes */
@@ -353,7 +359,13 @@ export interface components {
             /** @example 201ABCD */
             id: string;
             title: string;
+            /** @description Nom publié ; `null` si l’offre ne le donne pas */
             company: string | null;
+            /**
+             * @description Sans nom d’entreprise : partenaire qui a transmis l’offre, sinon `null`
+             * @example DIRECTEMPLOI
+             */
+            companyVia: string | null;
             /** @example 69 - Lyon 3e Arrondissement */
             place: string | null;
             /** @example Auvergne-Rhône-Alpes */

@@ -5,8 +5,8 @@
  * retenu par le pipeline (`normalized.comparableSalary`, cf.
  * pipeline/src/refine/salary_value.py) : le milieu de la fourchette quand le
  * recruteur en donne une. Quelles offres sont écartées (net, hors euros,
- * drapeaux `min_above_max`, `below_minimum_wage`, `implausibly_high`) se
- * décide là-bas, une seule fois ; ici, seulement ce qu'on publie.
+ * alternance, drapeaux d'anomalie) se décide là-bas, une seule fois ; ici,
+ * seulement ce qu'on publie.
  */
 
 /**

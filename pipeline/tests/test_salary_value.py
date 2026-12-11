@@ -24,8 +24,13 @@ def test_ecarte_les_salaires_inexploitables():
     assert comparable_salary(salaire(basis="net")) is None
     assert comparable_salary(salaire(currency="USD")) is None
     assert comparable_salary(salaire(fullTimeAnnualMin=None)) is None
-    for flag in ("min_above_max", "below_minimum_wage", "implausibly_high"):
+    for flag in ("min_above_max", "below_minimum_wage", "implausibly_high", "range_too_wide", "work_study"):
         assert comparable_salary(salaire(flags=[flag])) is None
+
+
+def test_corrections_et_signaux_de_suivi_gardes():
+    for flag in ("period_corrected", "assumed_period", "short_hours"):
+        assert comparable_salary(salaire(flags=[flag])) == 30000.0
 
 
 def test_fourchette_exploitable():

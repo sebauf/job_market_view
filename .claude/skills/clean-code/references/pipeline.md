@@ -17,7 +17,8 @@ src/collect/                 balayage complet : découpage en tranches (slicing)
                              point d'entrée (full_scan)
 src/maintenance/             purge_raw — seule suppression de données
 src/refine/                  normalisation (normalize) : lieu (geography, regions), contrat et temps
-                             de travail (contract), salaire (salary) ; à venir : ROME, doublons, durées de vie
+                             de travail (contract), salaire (salary, salary_value, minimum_wage),
+                             entreprise (company) ; à venir : ROME, doublons, durées de vie
 src/aggregate/               (à venir) stock_daily et agrégats mensuels lus par le backend
 ```
 
@@ -61,7 +62,15 @@ appel. Ce sont ces commandes que lancent les tâches Airflow.
   `offers.normalized` avec `NORMALIZATION_VERSION` ; changer une règle sans
   incrémenter la version laisse le stock calculé avec l'ancienne. Une anomalie
   (salaire sous le SMIC, bornes inversées) devient un drapeau, jamais une
-  correction silencieuse.
+  correction silencieuse. Une correction n'est admise que si elle est sûre
+  et **porte son drapeau** en gardant la valeur saisie (période corrigée :
+  `period_corrected` + `declaredPeriod`).
+- **Une valeur qui dépend de la date se lit dans une table datée**, pas dans
+  une constante « en vigueur » à mettre à jour (SMIC : `minimum_wage.py`,
+  choisi selon `dateCreation`) : recalculer le stock ne doit pas juger une
+  offre ancienne avec un barème postérieur.
+- **Au-delà de trois paramètres, un objet-valeur figé** (`SalaryContext`,
+  `@dataclass(frozen=True)`) plutôt qu'une liste de positionnels.
 - **Seule la purge du brut supprime des données** (`offers_raw` au-delà de la
   rétention). Les offres fermées restent dans `offers` : elles sont
   l'historique.
