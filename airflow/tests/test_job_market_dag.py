@@ -44,7 +44,7 @@ def test_le_dag_quotidien_est_declare(dag_bag):
 
 def test_normalisation_statistiques_et_purge_suivent_le_balayage(dag_bag):
     dag = dag_bag.dags.get(DAG_ID)
-    assert set(dag.task_ids) == {"full_scan", "normalize", "market_stats", "purge_raw", "rome_referential", "rome_job_sheets", "ft_market_stats", "job_profiles"}
+    assert set(dag.task_ids) == {"full_scan", "normalize", "market_stats", "purge_raw", "rome_referential", "rome_job_sheets", "ft_market_stats", "job_profiles", "hiring_companies"}
     assert dag.get_task("full_scan").downstream_task_ids == {"normalize", "purge_raw"}
     assert dag.get_task("normalize").downstream_task_ids == {"market_stats"}
 
@@ -147,3 +147,10 @@ def test_le_profil_des_offres_suit_les_statistiques_meme_en_cas_d_echec(dag_bag)
     job_profiles = dag_bag.dags.get(DAG_ID).get_task("job_profiles")
     assert job_profiles.upstream_task_ids == {"market_stats"}
     assert job_profiles.trigger_rule == "all_done"
+
+
+def test_la_bonne_boite_suit_le_profil_des_offres_meme_en_cas_d_echec(dag_bag):
+    """Deux lectures du stock ouvert, l'une après l'autre."""
+    hiring_companies = dag_bag.dags.get(DAG_ID).get_task("hiring_companies")
+    assert hiring_companies.upstream_task_ids == {"job_profiles"}
+    assert hiring_companies.trigger_rule == "all_done"

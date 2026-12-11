@@ -1,10 +1,11 @@
-"""Client des API francetravail.io : Offres d'emploi v2, ROME 4.0 Métiers, Marché du travail.
+"""Client des API francetravail.io : Offres d'emploi v2, ROME 4.0 Métiers, Marché du travail, La Bonne Boite.
 
 Seul module qui parle HTTP aux API : le reste du pipeline reçoit un
 `FranceTravailClient` (ou un double de test) et ne voit que des dictionnaires
 d'offres, des totaux et des listes du référentiel. Les deux API partagent le
 jeton OAuth2, les reprises et le limiteur ; seuls l'URL de base, le scope et
-le débit changent (`build_client`, `build_rome_client`, `build_market_client`).
+le débit changent (`build_client`, `build_rome_client`, `build_market_client`,
+`build_hiring_companies_client`).
 """
 import logging
 import time
@@ -14,7 +15,7 @@ from dataclasses import dataclass
 import requests
 
 from src.config import FranceTravailCredentials
-from src.france_travail.auth import MARKET_SCOPE, ROME_SCOPE, TokenProvider
+from src.france_travail.auth import HIRING_COMPANIES_SCOPE, MARKET_SCOPE, ROME_SCOPE, TokenProvider
 from src.france_travail.content_range import parse_total
 from src.france_travail.errors import ApiUnavailableError
 from src.france_travail.rate_limiter import RateLimiter
@@ -28,6 +29,9 @@ ROME_API_BASE_URL = "https://api.francetravail.io/partenaire/rome-metiers/v1/met
 # API « Marché du travail » : statistiques trimestrielles d'offres, de
 # demandeurs et d'embauches par territoire et par métier (indicateurs en POST).
 MARKET_API_BASE_URL = "https://api.francetravail.io/partenaire/stats-offres-demandes-emploi/v1"
+# API « La Bonne Boite » v2 : entreprises à fort potentiel d'embauche dans les
+# 6 mois, par métier et par lieu.
+HIRING_COMPANIES_API_BASE_URL = "https://api.francetravail.io/partenaire/labonneboite/v2"
 
 # Pagination imposée par l'API : 150 offres par appel, index de début ≤ 1 000
 # et de fin ≤ 1 149. Une recherche ne rend donc jamais plus de 1 150 offres,
@@ -41,6 +45,9 @@ MAX_RESULTS_PER_QUERY = MAX_LAST_INDEX + 1
 MAX_CALLS_PER_SECOND = 8
 # 1 appel/s annoncé pour l'API ROME ; 0,8 garde la même marge de 20 %.
 ROME_MAX_CALLS_PER_SECOND = 0.8
+# 2 appels/s annoncés pour La Bonne Boite (abonnement de l'application) ; 1,6
+# garde la même marge de 20 %.
+HIRING_COMPANIES_MAX_CALLS_PER_SECOND = 1.6
 REQUEST_TIMEOUT_SECONDS = 60
 MAX_ATTEMPTS = 5
 # Attente avant reprise sans `Retry-After` : 2, 4, 8, 16 s.
@@ -183,4 +190,15 @@ def build_market_client(credentials: FranceTravailCredentials) -> FranceTravailC
         tokens=TokenProvider(session, credentials, scope=MARKET_SCOPE),
         rate_limiter=RateLimiter(MAX_CALLS_PER_SECOND),
         base_url=MARKET_API_BASE_URL,
+    )
+
+
+def build_hiring_companies_client(credentials: FranceTravailCredentials) -> FranceTravailClient:
+    """Client de l'API La Bonne Boite v2 : son propre jeton (autre scope) et son propre débit."""
+    session = requests.Session()
+    return FranceTravailClient(
+        session=session,
+        tokens=TokenProvider(session, credentials, scope=HIRING_COMPANIES_SCOPE),
+        rate_limiter=RateLimiter(HIRING_COMPANIES_MAX_CALLS_PER_SECOND),
+        base_url=HIRING_COMPANIES_API_BASE_URL,
     )

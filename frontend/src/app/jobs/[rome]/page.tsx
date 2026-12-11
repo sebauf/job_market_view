@@ -4,6 +4,7 @@ import { ContractBars } from '@/components/ContractBars';
 import { DailyFiguresGrid } from '@/components/DailyFigures';
 import { DailyTrendChart } from '@/components/DailyTrendChart';
 import { DepartementList } from '@/components/DepartementList';
+import { HiringCompaniesSection } from '@/components/HiringCompaniesSection';
 import { JobBridgesSection } from '@/components/JobBridgesSection';
 import { JobProfileSection } from '@/components/JobProfileSection';
 import { JobSheetSection } from '@/components/JobSheetSection';
@@ -24,6 +25,7 @@ import {
   getJobSheet,
   getJobseekers,
   getMarketHistory,
+  getHiringCompanies,
   getOverview,
   getRegions,
   getSalaryTrend,
@@ -35,14 +37,14 @@ import { parseRome } from '@/lib/search-params';
  * Fiche d'un métier ROME : volume, salaire, ce qu'est le métier (ROME 4.0),
  * ce que demandent ses offres, métiers proches (passerelles),
  * contrats, régions, photographie du jour et évolution, offres et demandeurs
- * selon France Travail et leur évolution depuis 2021, puis détail par
- * département.
+ * selon France Travail et leur évolution depuis 2021, marché caché (La
+ * Bonne Boite), puis détail par département.
  */
 export default async function JobPage({ params }: { params: Promise<{ rome: string }> }) {
   const rome = parseRome((await params).rome);
   if (rome === null) notFound();
 
-  const [overview, trend, regions, daily, history, departements, jobSheet, jobseekers, profile, bridges, marketHistory] = await Promise.all([
+  const [overview, trend, regions, daily, history, departements, jobSheet, jobseekers, profile, bridges, marketHistory, hiring] = await Promise.all([
     getOverview({ rome }),
     getSalaryTrend({ rome }),
     getRegions({ rome }),
@@ -54,6 +56,7 @@ export default async function JobPage({ params }: { params: Promise<{ rome: stri
     getJobProfile(rome),
     getJobBridges(rome),
     getMarketHistory(rome),
+    getHiringCompanies(rome),
   ]);
   const days = overview.recentWindowDays;
 
@@ -129,6 +132,10 @@ export default async function JobPage({ params }: { params: Promise<{ rome: stri
 
       <Section title="Le marché depuis 2021" subtitle="Selon France Travail : offres et demandeurs d’emploi, trimestre par trimestre">
         <MarketHistoryChart history={marketHistory} scopeLabel="Somme des départements où nos offres ont vu ce métier" />
+      </Section>
+
+      <Section title="Le marché caché" subtitle="Entreprises susceptibles de recruter sans forcément publier d’offre, selon La Bonne Boite">
+        <HiringCompaniesSection view={hiring} />
       </Section>
 
       <Section title="Par département" subtitle="Offres ouvertes ; touchez un département pour ce métier sur place">

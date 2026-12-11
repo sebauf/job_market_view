@@ -5,6 +5,7 @@ import { GetJobProfileQuery } from '../application/queries/get-job-profile.query
 import { GetJobSheetQuery } from '../application/queries/get-job-sheet.query';
 import { GetJobTreeQuery } from '../application/queries/get-job-tree.query';
 import { GetJobseekersQuery } from '../application/queries/get-jobseekers.query';
+import { GetHiringCompaniesQuery } from '../application/queries/get-hiring-companies.query';
 import { GetMarketHistoryQuery } from '../application/queries/get-market-history.query';
 import { GetMarketFiltersQuery } from '../application/queries/get-market-filters.query';
 import { GetMarketOverviewQuery } from '../application/queries/get-market-overview.query';
@@ -15,6 +16,7 @@ import { JobInDepartementQueryDto, JobSheetQueryDto, MarketScopeQueryDto, Region
 import {
   JobBridgesResponse,
   MarketHistoryResponse,
+  HiringCompaniesResponse,
   JobProfileResponse,
   JobSheetResultResponse,
   JobseekersBreakdownResponse,
@@ -42,6 +44,7 @@ export class MarketController {
     private readonly jobProfile: GetJobProfileQuery,
     private readonly jobBridges: GetJobBridgesQuery,
     private readonly history: GetMarketHistoryQuery,
+    private readonly hiringCompanies: GetHiringCompaniesQuery,
   ) {}
 
   @Get('overview')
@@ -132,5 +135,15 @@ export class MarketController {
   @ApiResponse({ status: 200, type: MarketHistoryResponse })
   getHistory(@Query() query: JobInDepartementQueryDto): Promise<MarketHistoryResponse> {
     return this.history.execute(query);
+  }
+
+  @Get('hiring-companies')
+  @ApiOperation({
+    summary:
+      'Le marché caché d’un métier : entreprises susceptibles de recruter dans les 6 mois selon La Bonne Boite, et employeurs qui publient chez nous, par département',
+  })
+  @ApiResponse({ status: 200, type: HiringCompaniesResponse })
+  getHiringCompanies(@Query() query: JobSheetQueryDto): Promise<HiringCompaniesResponse> {
+    return this.hiringCompanies.execute(query);
   }
 }

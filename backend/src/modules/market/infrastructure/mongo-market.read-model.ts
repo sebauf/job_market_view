@@ -13,6 +13,7 @@ import {
 } from '../application/ports/market.read-model';
 import { FtMarketCouple } from '../domain/ft-market';
 import { FtMarketCoupleSeries, FtMarketPoint } from '../domain/ft-market-history';
+import { HiringCompaniesCouple } from '../domain/hiring-companies';
 import { JobSkills } from '../domain/job-bridges';
 import { JobProfileSnapshot, PROFILE_KINDS, ProfileItem, ProfileKind } from '../domain/job-profile';
 import { JobSheet } from '../domain/job-sheet';
@@ -56,6 +57,7 @@ export class MongoMarketReadModel extends MarketReadModel {
   private readonly romeReferentialNodes: Collection;
   private readonly romeJobSheets: Collection<JobSheetDocument>;
   private readonly ftMarket: Collection;
+  private readonly hiringCompaniesCollection: Collection;
   private readonly jobProfiles: Collection;
   private readonly cache: TtlCache;
 
@@ -70,6 +72,8 @@ export class MongoMarketReadModel extends MarketReadModel {
     // Écrite par pipeline/src/collect/ft_market_stats.py ; un document par couple
     // métier × département, index `romeCode` créé par le pipeline.
     this.ftMarket = db.collection('ft_market_quarterly');
+    // Écrite par pipeline/src/collect/hiring_companies.py ; un document par couple métier × département.
+    this.hiringCompaniesCollection = db.collection('hiring_companies');
     // Écrite par pipeline/src/aggregate/job_profiles.py ; un document par
     // (jour, métier), index `romeCode` + `date` créé par le pipeline.
     this.jobProfiles = db.collection('job_profiles_daily');
@@ -202,6 +206,25 @@ export class MongoMarketReadModel extends MarketReadModel {
         .find({ romeCode }, { projection: { departementCode: 1, departementName: 1, series: 1 } })
         .toArray();
       return rows.filter((row) => typeof row.departementCode === 'string').map(toFtMarketSeries);
+    });
+  }
+
+  hiringCompanies(romeCode: string): Promise<HiringCompaniesCouple[]> {
+    return this.cache.get(`hiringCompanies:${romeCode}`, async () => {
+      const rows = await this.hiringCompaniesCollection
+        .find({ romeCode, status: 'ok' }, { projection: { departementCode: 1, departementName: 1, romeCode: 1, companies: 1, publishers: 1, openOffers: 1, fetchedAt: 1 } })
+        .toArray();
+      return rows
+        .filter((row) => typeof row.departementCode === 'string' && typeof row.companies === 'number' && row.fetchedAt instanceof Date)
+        .map((row) => ({
+          departementCode: row.departementCode as string,
+          departementName: textOf(row.departementName),
+          romeCode: String(row.romeCode),
+          companies: row.companies as number,
+          publishers: numberOf(row.publishers) ?? 0,
+          openOffers: numberOf(row.openOffers) ?? 0,
+          fetchedOn: (row.fetchedAt as Date).toISOString().slice(0, 10),
+        }));
     });
   }
 

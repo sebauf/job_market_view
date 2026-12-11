@@ -1,5 +1,6 @@
 import { FtMarketCouple } from '../../domain/ft-market';
 import { FtMarketCoupleSeries } from '../../domain/ft-market-history';
+import { HiringCompaniesCouple } from '../../domain/hiring-companies';
 import { JobSkills } from '../../domain/job-bridges';
 import { JobProfileSnapshot } from '../../domain/job-profile';
 import { JobSheet } from '../../domain/job-sheet';
@@ -76,6 +77,8 @@ export abstract class MarketReadModel {
   /** Historique trimestriel France Travail du métier, un élément par département collecté. */
   abstract ftMarketSeries(romeCode: string): Promise<FtMarketCoupleSeries[]>;
   /** Dernière photographie du profil des offres d'un métier (`job_profiles_daily`) ; `null` si aucune. */
+  /** Comptes La Bonne Boite du métier, couples lus seulement. */
+  abstract hiringCompanies(romeCode: string): Promise<HiringCompaniesCouple[]>;
   abstract latestJobProfile(romeCode: string): Promise<JobProfileSnapshot | null>;
   /** Photographie la plus récente datée au plus du jour `day` (`AAAA-MM-JJ`) ; `null` si aucune. */
   abstract jobProfileOnOrBefore(romeCode: string, day: string): Promise<JobProfileSnapshot | null>;

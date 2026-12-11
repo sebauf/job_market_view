@@ -512,3 +512,43 @@ export class MarketHistoryResponse {
   @ApiProperty({ type: YearOverYearResponse, nullable: true })
   yearOverYear!: YearOverYearResponse | null;
 }
+
+export class HiringCompaniesDepartementResponse {
+  @ApiProperty({ example: '75' })
+  departementCode!: string;
+
+  @ApiProperty({ type: String, nullable: true, example: 'Paris' })
+  departementName!: string | null;
+
+  @ApiProperty({ example: 'M1805' })
+  romeCode!: string;
+
+  @ApiProperty({ description: 'Entreprises à fort potentiel d’embauche dans les 6 mois (La Bonne Boite)', example: 420 })
+  companies!: number;
+
+  @ApiProperty({ description: 'Employeurs distincts qui publient une offre ouverte chez nous, intermédiaires exclus', example: 85 })
+  publishers!: number;
+
+  @ApiProperty({ description: 'Offres ouvertes chez nous à la dernière photographie', example: 1200 })
+  openOffers!: number;
+
+  @ApiProperty({ example: '2026-12-10', description: 'Jour du relevé La Bonne Boite' })
+  fetchedOn!: string;
+}
+
+export class HiringCompaniesResponse {
+  @ApiProperty({ example: 'M1805' })
+  romeCode!: string;
+
+  @ApiProperty({ example: 30, description: 'Offres ouvertes sous lesquelles un département n’est pas relevé' })
+  minOpenOffers!: number;
+
+  @ApiProperty({ type: String, nullable: true, example: '2026-12-10', description: 'Relevé le plus récent' })
+  fetchedOn!: string | null;
+
+  @ApiProperty({ example: 550, description: 'Entreprises susceptibles de recruter, somme des départements relevés' })
+  totalCompanies!: number;
+
+  @ApiProperty({ type: [HiringCompaniesDepartementResponse], description: 'Par nombre d’entreprises décroissant' })
+  departements!: HiringCompaniesDepartementResponse[];
+}

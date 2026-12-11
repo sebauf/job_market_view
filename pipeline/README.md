@@ -206,6 +206,26 @@ Non utilisés pour l'instant, mais disponibles : embauches (`stat-embauches`,
 `TYPE_TENSION`, 8 composantes), dynamique de l'emploi par territoire
 (`stat-dynamique-emploi`, `DYNEMP`, activité `MOYENNE`).
 
+## Marché caché : La Bonne Boite (`hiring_companies`)
+
+`python -m src.collect.hiring_companies`, tâche du DAG après `job_profiles`
+(`all_done`). Pour chaque couple métier × département d'au moins 30 offres
+ouvertes à la dernière photographie (`MIN_OPEN_OFFERS`), deux nombres :
+
+- `companies` : entreprises à fort potentiel d'embauche dans les 6 mois selon
+  l'API La Bonne Boite v2 (`GET /nombreEntreprise?rome=…&department_number=…`,
+  champ `hits` ; la Corse passe par `department` et son nom). Relu tous les
+  30 jours (`REFRESH_DAYS`), 3 000 couples par nuit au plus à 1,6 appel/s
+  (~31 min). Jeton propre : scopes `api_labonneboitev2 search office`.
+- `publishers` : employeurs distincts qui publient une offre ouverte chez
+  nous (`normalized.company.key`), intermédiaires exclus ; recalculé chaque
+  nuit.
+
+Les deux ne s'emboîtent pas : nos offres ne portent pas de SIRET. Format de
+réponse pris dans la spécification OpenAPI (2.27.3), **pas encore vérifié sur
+l'API réelle** : une réponse sans `hits` compte le couple en échec, un 400 ou
+422 le marque `rejected`.
+
 ## Stockage : compression zstd et rétention du brut
 
 `offers` et `offers_raw` sont compressées en **zstd** au lieu de snappy, le

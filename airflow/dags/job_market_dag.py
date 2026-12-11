@@ -65,6 +65,11 @@ Horaires et délais :
   photographie manquée ne se rattrape pas. Après `market_stats` plutôt qu'en
   parallèle : deux lectures complètes du stock à la fois chargeraient Mongo
   sans rien faire gagner. 30 min de délai : une lecture du stock ouvert.
+- les entreprises susceptibles de recruter (`hiring_companies` : La Bonne
+  Boite, par métier et département) suivent le profil des offres, **même en
+  cas d'échec** (`all_done`) : elles relisent elles aussi le stock ouvert
+  (employeurs distincts), une lecture à la fois. Jeton et débit propres
+  (2 appels/s) ; 3 000 couples par nuit au plus, ~31 min : 1 h de délai.
 """
 import os
 from datetime import timedelta
@@ -134,7 +139,8 @@ with DAG(
         "statistiques quotidiennes par métier et département, purge de offers_raw > 14 jours, "
         "référentiel ROME -> rome_referential, fiches métiers ROME -> rome_job_sheets, "
         "offres et demandeurs France Travail par métier et département -> ft_market_quarterly, "
-        "profil des offres par métier -> job_profiles_daily"
+        "profil des offres par métier -> job_profiles_daily, "
+        "entreprises susceptibles de recruter (La Bonne Boite) -> hiring_companies"
     ),
     default_args={"owner": "job_market_view", "retries": 1, "retry_delay": timedelta(minutes=30)},
     schedule="30 2 * * *",
@@ -164,7 +170,11 @@ with DAG(
     job_profiles = pipeline_task(
         "job_profiles", "src.aggregate.job_profiles", timedelta(minutes=30), trigger_rule=TriggerRule.ALL_DONE
     )
+    hiring_companies = pipeline_task(
+        "hiring_companies", "src.collect.hiring_companies", timedelta(hours=1), trigger_rule=TriggerRule.ALL_DONE
+    )
     full_scan >> normalize >> market_stats >> [ft_market_stats, job_profiles]
+    job_profiles >> hiring_companies
     full_scan >> purge_raw
     # Après le référentiel, jamais en même temps : l'API ROME limite à 1 appel/s
     # par application, deux clients en parallèle se gêneraient (429).

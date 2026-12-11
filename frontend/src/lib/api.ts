@@ -50,6 +50,8 @@ export type JobBridges = Schemas['JobBridgesResponse'];
 export type Bridge = Schemas['BridgeResponse'];
 export type MarketHistory = Schemas['MarketHistoryResponse'];
 export type MarketHistoryPoint = Schemas['MarketHistoryPointResponse'];
+export type HiringCompanies = Schemas['HiringCompaniesResponse'];
+export type HiringCompaniesDepartement = Schemas['HiringCompaniesDepartementResponse'];
 export type ProfileKind = Schemas['ProfileKindResponse'];
 export type ProfileItem = Schemas['ProfileItemResponse'];
 export type DailyFigures = Schemas['DailyFiguresResponse'];
@@ -182,6 +184,11 @@ export function getJobBridges(rome: string, departement: string | null = null): 
 /** Le marché du métier depuis 2021 selon France Travail ; France (départements collectés) si `departement` est nul. */
 export function getMarketHistory(rome: string, departement: string | null = null): Promise<MarketHistory> {
   return request(`/market/history${query({ rome, departement })}`);
+}
+
+/** Le marché caché du métier : entreprises susceptibles de recruter (La Bonne Boite) par département. */
+export function getHiringCompanies(rome: string): Promise<HiringCompanies> {
+  return request(`/market/hiring-companies${query({ rome })}`);
 }
 
 /** Périmètre de la photographie quotidienne : métier, département, les deux ou aucun. */

@@ -279,6 +279,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/market/hiring-companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Le marché caché d’un métier : entreprises susceptibles de recruter dans les 6 mois selon La Bonne Boite, et employeurs qui publient chez nous, par département */
+        get: operations["MarketController_getHiringCompanies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/market/daily/snapshot": {
         parameters: {
             query?: never;
@@ -991,6 +1008,55 @@ export interface components {
             points: components["schemas"]["MarketHistoryPointResponse"][];
             yearOverYear: components["schemas"]["YearOverYearResponse"] | null;
         };
+        HiringCompaniesDepartementResponse: {
+            /** @example 75 */
+            departementCode: string;
+            /** @example Paris */
+            departementName: string | null;
+            /** @example M1805 */
+            romeCode: string;
+            /**
+             * @description Entreprises à fort potentiel d’embauche dans les 6 mois (La Bonne Boite)
+             * @example 420
+             */
+            companies: number;
+            /**
+             * @description Employeurs distincts qui publient une offre ouverte chez nous, intermédiaires exclus
+             * @example 85
+             */
+            publishers: number;
+            /**
+             * @description Offres ouvertes chez nous à la dernière photographie
+             * @example 1200
+             */
+            openOffers: number;
+            /**
+             * @description Jour du relevé La Bonne Boite
+             * @example 2026-12-10
+             */
+            fetchedOn: string;
+        };
+        HiringCompaniesResponse: {
+            /** @example M1805 */
+            romeCode: string;
+            /**
+             * @description Offres ouvertes sous lesquelles un département n’est pas relevé
+             * @example 30
+             */
+            minOpenOffers: number;
+            /**
+             * @description Relevé le plus récent
+             * @example 2026-12-10
+             */
+            fetchedOn: string | null;
+            /**
+             * @description Entreprises susceptibles de recruter, somme des départements relevés
+             * @example 550
+             */
+            totalCompanies: number;
+            /** @description Par nombre d’entreprises décroissant */
+            departements: components["schemas"]["HiringCompaniesDepartementResponse"][];
+        };
         AgeDistributionResponse: {
             /**
              * @description Effectif de la distribution
@@ -1540,6 +1606,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MarketHistoryResponse"];
+                };
+            };
+        };
+    };
+    MarketController_getHiringCompanies: {
+        parameters: {
+            query: {
+                /** @description Code métier ROME */
+                rome: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HiringCompaniesResponse"];
                 };
             };
         };
