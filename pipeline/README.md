@@ -226,6 +226,26 @@ réponse pris dans la spécification OpenAPI (2.27.3), **pas encore vérifié su
 l'API réelle** : une réponse sans `hits` compte le couple en échec, un 400 ou
 422 le marque `rejected`.
 
+## Accès à l'emploi des demandeurs (`ft_job_access`)
+
+`python -m src.collect.job_access`, tâche du DAG après `market_stats`
+(`all_done`). API « Accès à l'emploi des demandeurs d'emploi », indicateur
+`ACC_1` (`POST /v1/indicateur/stat-acces-emploi`, base
+`…/partenaire/stats-perspectives-retour-emploi` **sans** `/v1` final),
+nomenclature `DUREEEMP` (durée de l'emploi retrouvé : `SUP1M` plus d'un mois,
+emploi durable, toutes durées). Mêmes couples que `ft_market_quarterly`, même
+relecture par publication (`datMaj` de l'appel témoin Paris × M1805), 12 000
+couples par nuit. Jeton propre : scopes `api_stats-perspectives-retour-emploiv1
+retouremploi`.
+
+**Écrit d'après la spécification OpenAPI 1.1, sans appel réel** (une
+exploration antérieure recevait des 400 et 500). L'appel témoin essaie le
+trimestre puis l'année et garde le premier qui rend des valeurs ; s'il
+n'obtient rien, la tâche sort en code 1 sans écrire, avec la cause par type
+de période dans le journal. Le journal donne aussi le champ où le taux a été
+trouvé (`valeurPrincipaleTaux` ou `valeurSecondairePourcentage`), à vérifier
+au premier passage avec l'échelle (pourcentage 0–100 supposé).
+
 ## Stockage : compression zstd et rétention du brut
 
 `offers` et `offers_raw` sont compressées en **zstd** au lieu de snappy, le

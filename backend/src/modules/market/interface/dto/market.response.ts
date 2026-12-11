@@ -552,3 +552,54 @@ export class HiringCompaniesResponse {
   @ApiProperty({ type: [HiringCompaniesDepartementResponse], description: 'Par nombre d’entreprises décroissant' })
   departements!: HiringCompaniesDepartementResponse[];
 }
+
+export class JobAccessDurationResponse {
+  @ApiProperty({ example: 'SUP1M', description: 'Code de durée d’emploi (nomenclature DUREEEMP)' })
+  code!: string;
+
+  @ApiProperty({ example: 'Emploi > 1 mois' })
+  label!: string;
+
+  @ApiProperty({ example: 150, description: 'Retours à l’emploi, somme des départements' })
+  count!: number;
+
+  @ApiProperty({ type: Number, nullable: true, example: 42.9, description: 'Taux en %, pondéré ; null sous minCohort demandeurs estimés' })
+  rate!: number | null;
+}
+
+export class JobAccessDepartementResponse {
+  @ApiProperty({ example: '75' })
+  departementCode!: string;
+
+  @ApiProperty({ example: 'Paris' })
+  departementName!: string;
+
+  @ApiProperty({ type: Number, nullable: true, example: 120, description: 'Retours en emploi de plus d’un mois' })
+  count!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true, example: 40, description: 'Taux d’accès à un emploi de plus d’un mois, en % ; null sous minCohort' })
+  rate!: number | null;
+}
+
+export class JobAccessResponse {
+  @ApiProperty({ example: 'M1805' })
+  romeCode!: string;
+
+  @ApiProperty({ type: String, nullable: true, example: '2025T4', description: 'Dernière période publiée (trimestre ou année)' })
+  period!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: '4e trimestre 2025' })
+  periodLabel!: string | null;
+
+  @ApiProperty({ example: 30, description: 'Demandeurs estimés sous lesquels un taux n’est pas publié' })
+  minCohort!: number;
+
+  @ApiProperty({ example: 'SUP1M', description: 'Durée d’emploi mise en avant' })
+  mainDuration!: string;
+
+  @ApiProperty({ type: [JobAccessDurationResponse], description: 'Toutes durées, la principale en tête' })
+  durations!: JobAccessDurationResponse[];
+
+  @ApiProperty({ type: [JobAccessDepartementResponse], description: 'Par taux décroissant' })
+  departements!: JobAccessDepartementResponse[];
+}

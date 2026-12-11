@@ -9,6 +9,7 @@ import {
 import { FtMarketCouple } from '../domain/ft-market';
 import { FtMarketCoupleSeries, FtMarketPoint } from '../domain/ft-market-history';
 import { HiringCompaniesCouple } from '../domain/hiring-companies';
+import { JobAccessCouple } from '../domain/job-access';
 import { JobSkills } from '../domain/job-bridges';
 import { JobProfileSnapshot } from '../domain/job-profile';
 import { JobSheet } from '../domain/job-sheet';
@@ -30,6 +31,7 @@ export interface FakeMarketData {
   ftMarket: FtMarketCouple[];
   ftSeries: (FtMarketCoupleSeries & { romeCode: string })[];
   hiringCompanies: HiringCompaniesCouple[];
+  jobAccess: JobAccessCouple[];
   jobProfiles: JobProfileSnapshot[];
 }
 
@@ -92,6 +94,21 @@ export function hiringCompaniesCouple(overrides: Partial<HiringCompaniesCouple> 
     publishers: 85,
     openOffers: 1200,
     fetchedOn: '2026-12-10',
+    ...overrides,
+  };
+}
+
+/** Accès à l'emploi d'un couple : 120 retours en emploi de plus d'un mois, 40 %. */
+export function jobAccessCouple(overrides: Partial<JobAccessCouple> = {}): JobAccessCouple {
+  return {
+    departementCode: '75',
+    departementName: 'Paris',
+    romeCode: 'M1805',
+    period: '2025T4',
+    durations: [
+      { code: 'SUP1M', label: 'Emploi > 1 mois', count: 120, rate: 40 },
+      { code: 'DURABLE', label: 'Emploi durable (> 6 mois)', count: 60, rate: 20 },
+    ],
     ...overrides,
   };
 }
@@ -161,6 +178,14 @@ export function defaultMarketData(): FakeMarketData {
       ftMarketCouple(),
       ftMarketCouple({ departementCode: '69', departementName: 'Rhône', offersAll: 20, offersFt: 10, jobseekersAbc: 200, jobseekersA: 150 }),
       ftMarketCouple({ departementCode: '13', departementName: 'Bouches-du-Rhône', period: '2026T1', offersAll: 500 }),
+    ],
+    jobAccess: [
+      jobAccessCouple(),
+      jobAccessCouple({
+        departementCode: '69',
+        departementName: 'Rhône',
+        durations: [{ code: 'SUP1M', label: 'Emploi > 1 mois', count: 30, rate: 60 }],
+      }),
     ],
     hiringCompanies: [
       hiringCompaniesCouple(),
@@ -237,6 +262,10 @@ export class FakeMarketReadModel extends MarketReadModel {
 
   async hiringCompanies(romeCode: string): Promise<HiringCompaniesCouple[]> {
     return this.data.hiringCompanies.filter((couple) => couple.romeCode === romeCode);
+  }
+
+  async jobAccess(romeCode: string): Promise<JobAccessCouple[]> {
+    return this.data.jobAccess.filter((couple) => couple.romeCode === romeCode);
   }
 
   async latestJobProfile(romeCode: string): Promise<JobProfileSnapshot | null> {

@@ -1,11 +1,12 @@
-"""Client des API francetravail.io : Offres d'emploi v2, ROME 4.0 Métiers, Marché du travail, La Bonne Boite.
+"""Client des API francetravail.io : Offres d'emploi v2, ROME 4.0 Métiers, Marché du travail, La Bonne Boite,
+Accès à l'emploi.
 
 Seul module qui parle HTTP aux API : le reste du pipeline reçoit un
 `FranceTravailClient` (ou un double de test) et ne voit que des dictionnaires
 d'offres, des totaux et des listes du référentiel. Les deux API partagent le
 jeton OAuth2, les reprises et le limiteur ; seuls l'URL de base, le scope et
 le débit changent (`build_client`, `build_rome_client`, `build_market_client`,
-`build_hiring_companies_client`).
+`build_hiring_companies_client`, `build_job_access_client`).
 """
 import logging
 import time
@@ -15,7 +16,7 @@ from dataclasses import dataclass
 import requests
 
 from src.config import FranceTravailCredentials
-from src.france_travail.auth import HIRING_COMPANIES_SCOPE, MARKET_SCOPE, ROME_SCOPE, TokenProvider
+from src.france_travail.auth import HIRING_COMPANIES_SCOPE, JOB_ACCESS_SCOPE, MARKET_SCOPE, ROME_SCOPE, TokenProvider
 from src.france_travail.content_range import parse_total
 from src.france_travail.errors import ApiUnavailableError
 from src.france_travail.rate_limiter import RateLimiter
@@ -32,6 +33,9 @@ MARKET_API_BASE_URL = "https://api.francetravail.io/partenaire/stats-offres-dema
 # API « La Bonne Boite » v2 : entreprises à fort potentiel d'embauche dans les
 # 6 mois, par métier et par lieu.
 HIRING_COMPANIES_API_BASE_URL = "https://api.francetravail.io/partenaire/labonneboite/v2"
+# API « Accès à l'emploi des demandeurs d'emploi » : sans `/v1` final, à
+# l'inverse de Marché du travail ; les chemins commencent par `/v1/`.
+JOB_ACCESS_API_BASE_URL = "https://api.francetravail.io/partenaire/stats-perspectives-retour-emploi"
 
 # Pagination imposée par l'API : 150 offres par appel, index de début ≤ 1 000
 # et de fin ≤ 1 149. Une recherche ne rend donc jamais plus de 1 150 offres,
@@ -201,4 +205,15 @@ def build_hiring_companies_client(credentials: FranceTravailCredentials) -> Fran
         tokens=TokenProvider(session, credentials, scope=HIRING_COMPANIES_SCOPE),
         rate_limiter=RateLimiter(HIRING_COMPANIES_MAX_CALLS_PER_SECOND),
         base_url=HIRING_COMPANIES_API_BASE_URL,
+    )
+
+
+def build_job_access_client(credentials: FranceTravailCredentials) -> FranceTravailClient:
+    """Client de l'API Accès à l'emploi : son propre jeton (autre scope), 10 appels/s annoncés."""
+    session = requests.Session()
+    return FranceTravailClient(
+        session=session,
+        tokens=TokenProvider(session, credentials, scope=JOB_ACCESS_SCOPE),
+        rate_limiter=RateLimiter(MAX_CALLS_PER_SECOND),
+        base_url=JOB_ACCESS_API_BASE_URL,
     )

@@ -14,6 +14,7 @@ import {
 import { FtMarketCouple } from '../domain/ft-market';
 import { FtMarketCoupleSeries, FtMarketPoint } from '../domain/ft-market-history';
 import { HiringCompaniesCouple } from '../domain/hiring-companies';
+import { JobAccessCouple } from '../domain/job-access';
 import { JobSkills } from '../domain/job-bridges';
 import { JobProfileSnapshot, PROFILE_KINDS, ProfileItem, ProfileKind } from '../domain/job-profile';
 import { JobSheet } from '../domain/job-sheet';
@@ -58,6 +59,7 @@ export class MongoMarketReadModel extends MarketReadModel {
   private readonly romeJobSheets: Collection<JobSheetDocument>;
   private readonly ftMarket: Collection;
   private readonly hiringCompaniesCollection: Collection;
+  private readonly jobAccessCollection: Collection;
   private readonly jobProfiles: Collection;
   private readonly cache: TtlCache;
 
@@ -74,6 +76,8 @@ export class MongoMarketReadModel extends MarketReadModel {
     this.ftMarket = db.collection('ft_market_quarterly');
     // Écrite par pipeline/src/collect/hiring_companies.py ; un document par couple métier × département.
     this.hiringCompaniesCollection = db.collection('hiring_companies');
+    // Écrite par pipeline/src/collect/job_access.py ; un document par couple métier × département.
+    this.jobAccessCollection = db.collection('ft_job_access');
     // Écrite par pipeline/src/aggregate/job_profiles.py ; un document par
     // (jour, métier), index `romeCode` + `date` créé par le pipeline.
     this.jobProfiles = db.collection('job_profiles_daily');
@@ -228,6 +232,15 @@ export class MongoMarketReadModel extends MarketReadModel {
     });
   }
 
+  jobAccess(romeCode: string): Promise<JobAccessCouple[]> {
+    return this.cache.get(`jobAccess:${romeCode}`, async () => {
+      const rows = await this.jobAccessCollection
+        .find({ romeCode, status: 'ok' }, { projection: { departementCode: 1, departementName: 1, romeCode: 1, latestPeriod: 1, latest: 1 } })
+        .toArray();
+      return rows.filter((row) => typeof row.departementCode === 'string').map(toJobAccessCouple);
+    });
+  }
+
   latestJobProfile(romeCode: string): Promise<JobProfileSnapshot | null> {
     return this.cache.get(`jobProfile:${romeCode}`, () => this.findJobProfile({ romeCode }));
   }
@@ -310,6 +323,24 @@ function toFtMarketSeries(row: Document): FtMarketCoupleSeries {
           jobseekersA: numberOf(point.jobseekersA),
         }),
       ),
+  };
+}
+
+function toJobAccessCouple(row: Document): JobAccessCouple {
+  const durations: Document = row.latest?.durations ?? {};
+  return {
+    departementCode: row.departementCode as string,
+    departementName: textOf(row.departementName),
+    romeCode: String(row.romeCode),
+    period: textOf(row.latestPeriod),
+    durations: Object.entries(durations)
+      .filter(([, value]) => value !== null && typeof value === 'object')
+      .map(([code, value]: [string, Document]) => ({
+        code,
+        label: textOf(value.label),
+        count: numberOf(value.count),
+        rate: numberOf(value.rate),
+      })),
   };
 }
 

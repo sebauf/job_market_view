@@ -192,3 +192,11 @@ class TestApiMarcheDuTravail:
         client = build_hiring_companies_client(CREDENTIALS)
         assert client._tokens._scope == HIRING_COMPANIES_SCOPE == "api_labonneboitev2 search office"
         assert client._base_url == HIRING_COMPANIES_API_BASE_URL
+
+    def test_le_client_acces_a_l_emploi_demande_son_scope_et_son_url(self):
+        from src.france_travail.auth import JOB_ACCESS_SCOPE
+        from src.france_travail.client import JOB_ACCESS_API_BASE_URL, build_job_access_client
+
+        client = build_job_access_client(CREDENTIALS)
+        assert client._tokens._scope == JOB_ACCESS_SCOPE == "api_stats-perspectives-retour-emploiv1 retouremploi"
+        assert client._base_url == JOB_ACCESS_API_BASE_URL

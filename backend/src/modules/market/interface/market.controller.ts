@@ -6,6 +6,7 @@ import { GetJobSheetQuery } from '../application/queries/get-job-sheet.query';
 import { GetJobTreeQuery } from '../application/queries/get-job-tree.query';
 import { GetJobseekersQuery } from '../application/queries/get-jobseekers.query';
 import { GetHiringCompaniesQuery } from '../application/queries/get-hiring-companies.query';
+import { GetJobAccessQuery } from '../application/queries/get-job-access.query';
 import { GetMarketHistoryQuery } from '../application/queries/get-market-history.query';
 import { GetMarketFiltersQuery } from '../application/queries/get-market-filters.query';
 import { GetMarketOverviewQuery } from '../application/queries/get-market-overview.query';
@@ -17,6 +18,7 @@ import {
   JobBridgesResponse,
   MarketHistoryResponse,
   HiringCompaniesResponse,
+  JobAccessResponse,
   JobProfileResponse,
   JobSheetResultResponse,
   JobseekersBreakdownResponse,
@@ -45,6 +47,7 @@ export class MarketController {
     private readonly jobBridges: GetJobBridgesQuery,
     private readonly history: GetMarketHistoryQuery,
     private readonly hiringCompanies: GetHiringCompaniesQuery,
+    private readonly jobAccess: GetJobAccessQuery,
   ) {}
 
   @Get('overview')
@@ -145,5 +148,15 @@ export class MarketController {
   @ApiResponse({ status: 200, type: HiringCompaniesResponse })
   getHiringCompanies(@Query() query: JobSheetQueryDto): Promise<HiringCompaniesResponse> {
     return this.hiringCompanies.execute(query);
+  }
+
+  @Get('job-access')
+  @ApiOperation({
+    summary:
+      'Chances de retour à l’emploi : part des demandeurs (A, B) de ce métier revenus à l’emploi dans les 6 mois, par département, selon France Travail',
+  })
+  @ApiResponse({ status: 200, type: JobAccessResponse })
+  getJobAccess(@Query() query: JobSheetQueryDto): Promise<JobAccessResponse> {
+    return this.jobAccess.execute(query);
   }
 }

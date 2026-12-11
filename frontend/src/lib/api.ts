@@ -52,6 +52,8 @@ export type MarketHistory = Schemas['MarketHistoryResponse'];
 export type MarketHistoryPoint = Schemas['MarketHistoryPointResponse'];
 export type HiringCompanies = Schemas['HiringCompaniesResponse'];
 export type HiringCompaniesDepartement = Schemas['HiringCompaniesDepartementResponse'];
+export type JobAccess = Schemas['JobAccessResponse'];
+export type JobAccessDepartement = Schemas['JobAccessDepartementResponse'];
 export type ProfileKind = Schemas['ProfileKindResponse'];
 export type ProfileItem = Schemas['ProfileItemResponse'];
 export type DailyFigures = Schemas['DailyFiguresResponse'];
@@ -189,6 +191,11 @@ export function getMarketHistory(rome: string, departement: string | null = null
 /** Le marché caché du métier : entreprises susceptibles de recruter (La Bonne Boite) par département. */
 export function getHiringCompanies(rome: string): Promise<HiringCompanies> {
   return request(`/market/hiring-companies${query({ rome })}`);
+}
+
+/** Chances de retour à l'emploi des demandeurs qui recherchent ce métier, par département. */
+export function getJobAccess(rome: string): Promise<JobAccess> {
+  return request(`/market/job-access${query({ rome })}`);
 }
 
 /** Périmètre de la photographie quotidienne : métier, département, les deux ou aucun. */

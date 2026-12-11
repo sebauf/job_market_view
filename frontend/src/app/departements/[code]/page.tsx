@@ -4,11 +4,12 @@ import { DailyFiguresGrid } from '@/components/DailyFigures';
 import { DailyJobList } from '@/components/DailyJobList';
 import { DailyTrendChart } from '@/components/DailyTrendChart';
 import { HiringCompaniesSection } from '@/components/HiringCompaniesSection';
+import { JobAccessSection } from '@/components/JobAccessSection';
 import { JobBridgesSection } from '@/components/JobBridgesSection';
 import { MarketHistoryChart } from '@/components/MarketHistoryChart';
 import { Section } from '@/components/Section';
 import { SourceNote } from '@/components/SourceNote';
-import { getDailyHistory, getDailyJobs, getDailySnapshot, getHiringCompanies, getJobBridges, getMarketHistory } from '@/lib/api';
+import { getDailyHistory, getDailyJobs, getDailySnapshot, getHiringCompanies, getJobAccess, getJobBridges, getMarketHistory } from '@/lib/api';
 import { formatCount, formatDay } from '@/lib/format';
 import { parseDepartement, parseRome, type RawSearchParams } from '@/lib/search-params';
 
@@ -32,13 +33,14 @@ export default async function DepartementPage({
   if (departement === null) notFound();
   const rome = parseRome((await searchParams).rome);
 
-  const [snapshot, history, jobs, bridges, marketHistory, hiring] = await Promise.all([
+  const [snapshot, history, jobs, bridges, marketHistory, hiring, jobAccess] = await Promise.all([
     getDailySnapshot({ rome, departement }),
     getDailyHistory({ rome, departement }),
     rome === null ? getDailyJobs({ departement, limit: DEPARTEMENT_TOP_JOBS }) : Promise.resolve(null),
     rome !== null ? getJobBridges(rome, departement) : Promise.resolve(null),
     rome !== null ? getMarketHistory(rome, departement) : Promise.resolve(null),
     rome !== null ? getHiringCompanies(rome) : Promise.resolve(null),
+    rome !== null ? getJobAccess(rome) : Promise.resolve(null),
   ]);
   const name = snapshot.departementName ?? `Département ${departement}`;
 
@@ -87,6 +89,12 @@ export default async function DepartementPage({
       {hiring && (
         <Section title="Le marché caché" subtitle="Entreprises susceptibles de recruter sans forcément publier d’offre, selon La Bonne Boite">
           <HiringCompaniesSection view={hiring} departement={departement} />
+        </Section>
+      )}
+
+      {jobAccess && (
+        <Section title="Chances de retour à l’emploi" subtitle="Demandeurs d’emploi de ce métier revenus à l’emploi dans les 6 mois, selon France Travail">
+          <JobAccessSection view={jobAccess} departement={departement} />
         </Section>
       )}
 

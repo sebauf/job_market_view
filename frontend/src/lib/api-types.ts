@@ -296,6 +296,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/market/job-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chances de retour à l’emploi : part des demandeurs (A, B) de ce métier revenus à l’emploi dans les 6 mois, par département, selon France Travail */
+        get: operations["MarketController_getJobAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/market/daily/snapshot": {
         parameters: {
             query?: never;
@@ -1057,6 +1074,66 @@ export interface components {
             /** @description Par nombre d’entreprises décroissant */
             departements: components["schemas"]["HiringCompaniesDepartementResponse"][];
         };
+        JobAccessDurationResponse: {
+            /**
+             * @description Code de durée d’emploi (nomenclature DUREEEMP)
+             * @example SUP1M
+             */
+            code: string;
+            /** @example Emploi > 1 mois */
+            label: string;
+            /**
+             * @description Retours à l’emploi, somme des départements
+             * @example 150
+             */
+            count: number;
+            /**
+             * @description Taux en %, pondéré ; null sous minCohort demandeurs estimés
+             * @example 42.9
+             */
+            rate: number | null;
+        };
+        JobAccessDepartementResponse: {
+            /** @example 75 */
+            departementCode: string;
+            /** @example Paris */
+            departementName: string;
+            /**
+             * @description Retours en emploi de plus d’un mois
+             * @example 120
+             */
+            count: number | null;
+            /**
+             * @description Taux d’accès à un emploi de plus d’un mois, en % ; null sous minCohort
+             * @example 40
+             */
+            rate: number | null;
+        };
+        JobAccessResponse: {
+            /** @example M1805 */
+            romeCode: string;
+            /**
+             * @description Dernière période publiée (trimestre ou année)
+             * @example 2025T4
+             */
+            period: string | null;
+            /** @example 4e trimestre 2025 */
+            periodLabel: string | null;
+            /**
+             * @description Demandeurs estimés sous lesquels un taux n’est pas publié
+             * @example 30
+             */
+            minCohort: number;
+            /**
+             * @description Durée d’emploi mise en avant
+             * @example SUP1M
+             */
+            mainDuration: string;
+            /** @description Toutes durées, la principale en tête */
+            durations: components["schemas"]["JobAccessDurationResponse"][];
+            /** @description Par taux décroissant */
+            departements: components["schemas"]["JobAccessDepartementResponse"][];
+        };
         AgeDistributionResponse: {
             /**
              * @description Effectif de la distribution
@@ -1628,6 +1705,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HiringCompaniesResponse"];
+                };
+            };
+        };
+    };
+    MarketController_getJobAccess: {
+        parameters: {
+            query: {
+                /** @description Code métier ROME */
+                rome: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobAccessResponse"];
                 };
             };
         };
