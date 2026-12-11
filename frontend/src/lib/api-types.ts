@@ -194,6 +194,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/market/job-sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fiche ROME 4.0 d’un métier : définition, accès, compétences, contextes de travail */
+        get: operations["MarketController_getJobSheet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/market/daily/snapshot": {
         parameters: {
             query?: never;
@@ -546,6 +563,58 @@ export interface components {
         };
         JobTreeResponse: {
             grandDomains: components["schemas"]["JobTreeGrandDomainResponse"][];
+        };
+        WorkContextGroupResponse: {
+            /** @example CONDITIONS_TRAVAIL */
+            category: string;
+            /** @example Conditions de travail */
+            label: string;
+            /**
+             * @example [
+             *       "Possibilité de télétravail"
+             *     ]
+             */
+            items: string[];
+        };
+        JobSheetResponse: {
+            /** @example M1805 */
+            code: string;
+            /** @example Développeur / Développeuse informatique */
+            label: string;
+            /** @description Définition ; paragraphes séparés par un saut de ligne */
+            definition: string | null;
+            /** @description Accès à l'emploi (diplômes, expérience) */
+            access: string | null;
+            /** @description Autres intitulés du métier */
+            appellations: string[];
+            /** @description Emploi de cadre */
+            executive: boolean;
+            /** @description Accès réglementé (diplôme ou autorisation exigés) */
+            regulated: boolean;
+            /**
+             * @example [
+             *       "Transition numérique"
+             *     ]
+             */
+            transitions: string[];
+            /** @description Faux tant que le pipeline n’a pas encore détaillé la fiche : listes ci-dessous vides */
+            detailed: boolean;
+            /** @description Compétences principales */
+            skills: string[];
+            workContexts: components["schemas"]["WorkContextGroupResponse"][];
+            interests: string[];
+            themes: string[];
+            /**
+             * Format: date-time
+             * @description Dernière lecture de l'API ROME
+             */
+            updatedAt: string | null;
+        };
+        JobSheetResultResponse: {
+            /** @example M1805 */
+            romeCode: string;
+            /** @description Absente tant que le référentiel n’a pas cette fiche */
+            sheet: components["schemas"]["JobSheetResponse"] | null;
         };
         AgeDistributionResponse: {
             /**
@@ -982,6 +1051,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobTreeResponse"];
+                };
+            };
+        };
+    };
+    MarketController_getJobSheet: {
+        parameters: {
+            query: {
+                /** @description Code métier ROME */
+                rome: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobSheetResultResponse"];
                 };
             };
         };

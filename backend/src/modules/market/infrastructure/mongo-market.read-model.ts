@@ -11,6 +11,7 @@ import {
   RegionStats,
   ScanDates,
 } from '../application/ports/market.read-model';
+import { JobSheet } from '../domain/job-sheet';
 import { RomeOfferCount, RomeReferentialNode } from '../domain/job-tree';
 import { MarketScope } from '../domain/market-scope';
 import {
@@ -22,6 +23,9 @@ import {
   scopeMatch,
   topJobsPipeline,
 } from './market.stages';
+
+/** Ligne de `rome_job_sheets` : `_id` = code ROME, le reste est lu champ par champ (`toJobSheet`). */
+type JobSheetDocument = Document & { _id: string };
 
 /**
  * Durée de vie des agrégats en mémoire : 10 minutes. Les données ne changent
@@ -46,6 +50,7 @@ export class MongoMarketReadModel extends MarketReadModel {
   private readonly offers: Collection;
   private readonly runs: Collection;
   private readonly romeReferentialNodes: Collection;
+  private readonly romeJobSheets: Collection<JobSheetDocument>;
   private readonly cache: TtlCache;
 
   constructor(@Inject(MONGO_DB) db: Db, @Inject(CLOCK) clock: Clock) {
@@ -54,6 +59,8 @@ export class MongoMarketReadModel extends MarketReadModel {
     this.runs = db.collection('ingestion_runs');
     // Écrite par pipeline/src/collect/rome_referential.py ; quelques centaines de lignes.
     this.romeReferentialNodes = db.collection('rome_referential');
+    // Écrite par pipeline/src/collect/rome_job_sheets.py ; ~1 900 fiches, lues par `_id`.
+    this.romeJobSheets = db.collection<JobSheetDocument>('rome_job_sheets');
     this.cache = new TtlCache(MARKET_CACHE_TTL_MS, clock);
   }
 
@@ -160,6 +167,53 @@ export class MongoMarketReadModel extends MarketReadModel {
       }));
     });
   }
+
+  jobSheet(romeCode: string): Promise<JobSheet | null> {
+    return this.cache.get(`jobSheet:${romeCode}`, async () => {
+      const row = await this.romeJobSheets.findOne({ _id: romeCode });
+      return row === null ? null : toJobSheet(row);
+    });
+  }
+}
+
+function toJobSheet(row: Document): JobSheet {
+  const transitions: Document = row.transitions ?? {};
+  return {
+    code: String(row._id),
+    label: typeof row.label === 'string' ? row.label : String(row._id),
+    definition: textOf(row.definition),
+    access: textOf(row.access),
+    appellations: stringsOf(row.appellations),
+    executive: row.executive === true,
+    regulated: row.regulated === true,
+    transitions: {
+      ecological: transitions.ecological === true,
+      digital: transitions.digital === true,
+      demographic: transitions.demographic === true,
+    },
+    keySkills: documentsOf(row.keySkills)
+      .filter((item) => typeof item.label === 'string')
+      .map((item) => ({ kind: textOf(item.kind), label: item.label as string })),
+    workContexts: documentsOf(row.workContexts)
+      .filter((item) => typeof item.label === 'string')
+      .map((item) => ({ category: textOf(item.category), label: item.label as string })),
+    interests: stringsOf(row.interests),
+    themes: stringsOf(row.themes),
+    seenAt: dateOf(row.seenAt),
+    detailsSeenAt: dateOf(row.detailsSeenAt),
+  };
+}
+
+function textOf(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+function stringsOf(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+}
+
+function documentsOf(value: unknown): Document[] {
+  return Array.isArray(value) ? value.filter((item): item is Document => typeof item === 'object' && item !== null) : [];
 }
 
 function dateOf(value: unknown): Date | null {

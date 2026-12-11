@@ -1,5 +1,6 @@
 import { MIN_SALARY_SAMPLE } from '../../domain/salary-policy';
-import { defaultMarketData, FakeMarketReadModel } from '../../testing/fakes';
+import { defaultMarketData, FakeMarketReadModel, m1805Sheet } from '../../testing/fakes';
+import { GetJobSheetQuery } from './get-job-sheet.query';
 import { GetMarketFiltersQuery } from './get-market-filters.query';
 import { GetMarketOverviewQuery } from './get-market-overview.query';
 import { GetRegionsQuery, NO_REGION_LABEL } from './get-regions.query';
@@ -119,5 +120,35 @@ describe('GetMarketFiltersQuery', () => {
     expect(filters.dataAsOf).toBe('2026-12-09T02:00:00.000Z');
     expect(filters.salarySteps[0]).toBe(20_000);
     expect(filters.salarySteps).toEqual([...filters.salarySteps].sort((a, b) => a - b));
+  });
+});
+
+describe('GetJobSheetQuery', () => {
+  it('présente la fiche : compétences dédoublonnées, contextes groupés, transitions nommées', async () => {
+    const result = await new GetJobSheetQuery(new FakeMarketReadModel()).execute({ rome: ' m1805 ' });
+
+    expect(result.romeCode).toBe('M1805');
+    expect(result.sheet).toMatchObject({
+      detailed: true,
+      skills: ['Concevoir une application web', 'Anglais technique'],
+      transitions: ['Transition numérique'],
+      updatedAt: '2026-12-11T02:40:00.000Z',
+    });
+    expect(result.sheet?.workContexts.map((group) => group.items.length)).toEqual([2, 1]);
+  });
+
+  it('signale une fiche pas encore détaillée', async () => {
+    const data = defaultMarketData();
+    data.jobSheets = [{ ...m1805Sheet(), keySkills: [], workContexts: [], detailsSeenAt: null }];
+
+    const result = await new GetJobSheetQuery(new FakeMarketReadModel(data)).execute({ rome: 'M1805' });
+
+    expect(result.sheet).toMatchObject({ detailed: false, skills: [], workContexts: [] });
+  });
+
+  it('renvoie une fiche nulle pour un code absent', async () => {
+    const result = await new GetJobSheetQuery(new FakeMarketReadModel()).execute({ rome: 'K2304' });
+
+    expect(result).toEqual({ romeCode: 'K2304', sheet: null });
   });
 });

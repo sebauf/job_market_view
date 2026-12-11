@@ -200,3 +200,66 @@ export class JobTreeResponse {
   @ApiProperty({ type: [JobTreeGrandDomainResponse] })
   grandDomains!: JobTreeGrandDomainResponse[];
 }
+
+export class WorkContextGroupResponse {
+  @ApiProperty({ example: 'CONDITIONS_TRAVAIL' })
+  category!: string;
+
+  @ApiProperty({ example: 'Conditions de travail' })
+  label!: string;
+
+  @ApiProperty({ type: [String], example: ['Possibilité de télétravail'] })
+  items!: string[];
+}
+
+export class JobSheetResponse {
+  @ApiProperty({ example: 'M1805' })
+  code!: string;
+
+  @ApiProperty({ example: 'Développeur / Développeuse informatique' })
+  label!: string;
+
+  @ApiProperty({ type: String, nullable: true, description: 'Définition ; paragraphes séparés par un saut de ligne' })
+  definition!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, description: "Accès à l'emploi (diplômes, expérience)" })
+  access!: string | null;
+
+  @ApiProperty({ type: [String], description: 'Autres intitulés du métier' })
+  appellations!: string[];
+
+  @ApiProperty({ description: 'Emploi de cadre' })
+  executive!: boolean;
+
+  @ApiProperty({ description: 'Accès réglementé (diplôme ou autorisation exigés)' })
+  regulated!: boolean;
+
+  @ApiProperty({ type: [String], example: ['Transition numérique'] })
+  transitions!: string[];
+
+  @ApiProperty({ description: 'Faux tant que le pipeline n’a pas encore détaillé la fiche : listes ci-dessous vides' })
+  detailed!: boolean;
+
+  @ApiProperty({ type: [String], description: 'Compétences principales' })
+  skills!: string[];
+
+  @ApiProperty({ type: [WorkContextGroupResponse] })
+  workContexts!: WorkContextGroupResponse[];
+
+  @ApiProperty({ type: [String] })
+  interests!: string[];
+
+  @ApiProperty({ type: [String] })
+  themes!: string[];
+
+  @ApiProperty({ type: String, nullable: true, format: 'date-time', description: "Dernière lecture de l'API ROME" })
+  updatedAt!: string | null;
+}
+
+export class JobSheetResultResponse {
+  @ApiProperty({ example: 'M1805' })
+  romeCode!: string;
+
+  @ApiProperty({ type: JobSheetResponse, nullable: true, description: 'Absente tant que le référentiel n’a pas cette fiche' })
+  sheet!: JobSheetResponse | null;
+}

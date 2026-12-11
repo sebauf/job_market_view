@@ -6,6 +6,7 @@ import {
   RegionStats,
   ScanDates,
 } from '../application/ports/market.read-model';
+import { JobSheet } from '../domain/job-sheet';
 import { RomeOfferCount, RomeReferentialNode } from '../domain/job-tree';
 import { MarketScope } from '../domain/market-scope';
 
@@ -20,6 +21,33 @@ export interface FakeMarketData {
   romeLabels: Record<string, string>;
   referential: RomeReferentialNode[];
   romeCounts: RomeOfferCount[];
+  jobSheets: JobSheet[];
+}
+
+export function m1805Sheet(): JobSheet {
+  return {
+    code: 'M1805',
+    label: 'Développeur / Développeuse informatique',
+    definition: 'Conçoit et développe des applications.\nRéalise les tests.',
+    access: 'Accessible avec un Bac + 2 à Bac + 5 en informatique.',
+    appellations: ['Développeur / Développeuse IOT'],
+    executive: true,
+    regulated: false,
+    transitions: { ecological: false, digital: true, demographic: false },
+    keySkills: [
+      { kind: 'COMPETENCE-DETAILLEE', label: 'Concevoir une application web' },
+      { kind: 'SAVOIR', label: 'Anglais technique' },
+    ],
+    workContexts: [
+      { category: 'CONDITIONS_TRAVAIL', label: 'Possibilité de télétravail' },
+      { category: 'HORAIRE_ET_DUREE_TRAVAIL', label: 'Travail en horaires de bureau' },
+      { category: 'CONDITIONS_TRAVAIL', label: 'Station assise prolongée' },
+    ],
+    interests: ["J'ai le souci du détail"],
+    themes: ["Métiers de l'ingénierie"],
+    seenAt: new Date('2026-12-11T02:40:00Z'),
+    detailsSeenAt: new Date('2026-12-10T02:45:00Z'),
+  };
 }
 
 export function defaultMarketData(): FakeMarketData {
@@ -55,6 +83,7 @@ export function defaultMarketData(): FakeMarketData {
       { romeCode: 'K2304', romeLabel: 'Agent de tri', openOffers: 80 },
       { romeCode: 'D1102', romeLabel: 'Boulanger', openOffers: 20 },
     ],
+    jobSheets: [m1805Sheet()],
   };
 }
 
@@ -110,5 +139,9 @@ export class FakeMarketReadModel extends MarketReadModel {
 
   async openOffersByRome(): Promise<RomeOfferCount[]> {
     return this.data.romeCounts;
+  }
+
+  async jobSheet(romeCode: string): Promise<JobSheet | null> {
+    return this.data.jobSheets.find((sheet) => sheet.code === romeCode) ?? null;
   }
 }

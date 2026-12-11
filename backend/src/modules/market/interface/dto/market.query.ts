@@ -1,4 +1,4 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString } from 'class-validator';
 import { DEFAULT_TOP_JOBS, MAX_TOP_JOBS } from '../../domain/market-windows';
 
@@ -32,4 +32,10 @@ export class RegionsQueryDto {
   @IsOptional()
   @IsString()
   rome?: string;
+}
+
+export class JobSheetQueryDto {
+  @ApiProperty({ description: 'Code métier ROME', example: 'M1805' })
+  @IsString()
+  rome!: string;
 }

@@ -53,6 +53,7 @@ python -m src.refine.normalize             # normalisation lieu / contrat / sala
 python -m src.aggregate.market_stats       # photographie du jour par métier et département (market_stats_daily)
 python -m src.maintenance.purge_raw        # purge offers_raw > 14 jours (supprime des données)
 python -m src.collect.rome_referential     # référentiel ROME (API ROME 4.0 Métiers) -> rome_referential
+python -m src.collect.rome_job_sheets      # fiches métiers ROME (même API) -> rome_job_sheets, détail par lots de 300
 python -m pytest                           # tests — ni réseau ni MongoDB
 ```
 

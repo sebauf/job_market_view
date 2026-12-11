@@ -14,6 +14,7 @@ cp .env.example .env                 # MONGODB_URI, FT_CLIENT_ID, FT_CLIENT_SECR
 .venv/bin/python -m src.aggregate.market_stats  # photographie du jour par métier et département
 .venv/bin/python -m src.maintenance.purge_raw   # purge du brut > 14 jours (supprime des données)
 .venv/bin/python -m src.collect.rome_referential  # référentiel ROME -> rome_referential (API ROME 4.0)
+.venv/bin/python -m src.collect.rome_job_sheets   # fiches métiers ROME -> rome_job_sheets (même API)
 .venv/bin/python -m pytest                      # tests : ni réseau ni base
 ```
 
@@ -138,6 +139,36 @@ Tâche `rome_referential` du DAG, chaque nuit, indépendante du balayage. Tant
 qu'elle n'a pas tourné, le backend classe quand même les offres (la
 hiérarchie se lit dans le code) mais n'affiche que les codes des grands
 domaines et des domaines.
+
+## Fiches métiers ROME (`rome_job_sheets`)
+
+L'écran métier de l'app montre, à côté des chiffres tirés des offres, ce
+qu'est le métier : définition, accès à l'emploi, appellations, compétences
+principales, contextes de travail, centres d'intérêt, emploi cadre ou
+réglementé, transitions. Même API (**ROME 4.0 - Métiers**), même jeton et même
+débit que le référentiel. Deux contraintes de l'API, relevées en décembre 2026,
+imposent deux étapes :
+
+- la liste `GET /metiers/metier` rend les 1 923 fiches en un appel (~3 Mo),
+  mais refuse en 400 (« n'est pas selectionnable ») les compétences, les
+  contextes de travail, les centres d'intérêt, les thèmes et `obsolete` ; elle
+  n'accepte que `code,libelle,definition,accesEmploi,emploiCadre,
+  emploiReglemente,transition*,appellations(libelle)` ;
+- `GET /metiers/metier/{code}` rend tout, mais à 1 appel/s par application
+  (`X-Ratelimit-*-Clientidlimiter`) : une demi-heure pour tout le référentiel.
+
+Chaque nuit : la liste (vérifiée : au moins 1 500 fiches, sinon rien n'est
+écrit et la tâche sort en code 1), puis un lot de 300 fiches détaillées
+(jamais détaillées d'abord, puis les plus anciennes), environ 6 minutes.
+Tout le référentiel est détaillé en 7 nuits, puis rafraîchi au même rythme.
+Une fiche en échec est retentée au lot suivant ; un lot entièrement en échec
+sort en code 1. Les textes arrivent avec des `\n` littéraux, remplacés par de
+vrais sauts de ligne.
+
+Tâche `rome_job_sheets` du DAG, après `rome_referential` (`all_done`) : les
+deux ne tournent jamais ensemble, elles se partageraient la limite de
+1 appel/s. Les mobilités entre métiers ne sont pas sélectionnables
+(`mobilites` répond 400).
 
 ## Stockage : compression zstd et rétention du brut
 
