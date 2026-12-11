@@ -1,3 +1,5 @@
+import { FtMarketCouple } from '../../domain/ft-market';
+import { JobSheet } from '../../domain/job-sheet';
 import { RomeOfferCount, RomeReferentialNode } from '../../domain/job-tree';
 import { MarketScope } from '../../domain/market-scope';
 
@@ -64,4 +66,8 @@ export abstract class MarketReadModel {
   abstract romeReferential(): Promise<RomeReferentialNode[]>;
   /** Offres ouvertes par code ROME, toute la France. */
   abstract openOffersByRome(): Promise<RomeOfferCount[]>;
+  /** Fiche ROME 4.0 recopiée par le pipeline ; `null` si le code n'y est pas (encore). */
+  abstract jobSheet(romeCode: string): Promise<JobSheet | null>;
+  /** Offres et demandeurs France Travail d'un métier, un élément par département collecté. */
+  abstract ftMarketCouples(romeCode: string): Promise<FtMarketCouple[]>;
 }

@@ -41,6 +41,10 @@ export type JobTree = Schemas['JobTreeResponse'];
 export type JobTreeGrandDomain = Schemas['JobTreeGrandDomainResponse'];
 export type JobTreeDomain = Schemas['JobTreeDomainResponse'];
 export type JobTreeJob = Schemas['JobTreeJobResponse'];
+export type JobSheet = Schemas['JobSheetResponse'];
+export type JobSheetResult = Schemas['JobSheetResultResponse'];
+export type JobseekersBreakdown = Schemas['JobseekersBreakdownResponse'];
+export type JobseekersFigures = Schemas['JobseekersFiguresResponse'];
 export type DailyFigures = Schemas['DailyFiguresResponse'];
 export type DailySnapshot = Schemas['DailySnapshotResponse'];
 export type DepartementBreakdown = Schemas['DepartementBreakdownResponse'];
@@ -146,6 +150,16 @@ export function getFilters(): Promise<MarketFilters> {
 /** Grands domaines > domaines > métiers qui ont des offres ouvertes (filtre par métier). */
 export function getJobTree(): Promise<JobTree> {
   return request('/market/job-tree');
+}
+
+/** Fiche ROME 4.0 d'un métier (définition, accès, compétences) ; `sheet` nulle si le référentiel ne l'a pas. */
+export function getJobSheet(rome: string): Promise<JobSheetResult> {
+  return request(`/market/job-sheet${query({ rome })}`);
+}
+
+/** Offres et demandeurs d'emploi d'un métier par département, dernier trimestre publié par France Travail. */
+export function getJobseekers(rome: string): Promise<JobseekersBreakdown> {
+  return request(`/market/jobseekers${query({ rome })}`);
 }
 
 /** Périmètre de la photographie quotidienne : métier, département, les deux ou aucun. */

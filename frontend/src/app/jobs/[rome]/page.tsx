@@ -4,28 +4,45 @@ import { ContractBars } from '@/components/ContractBars';
 import { DailyFiguresGrid } from '@/components/DailyFigures';
 import { DailyTrendChart } from '@/components/DailyTrendChart';
 import { DepartementList } from '@/components/DepartementList';
+import { JobSheetSection } from '@/components/JobSheetSection';
+import { JobseekersSection } from '@/components/JobseekersSection';
 import { RegionList } from '@/components/RegionList';
 import { SalaryTrendChart } from '@/components/SalaryTrendChart';
 import { salaryText, sampleText } from '@/components/SalaryValue';
 import { Section } from '@/components/Section';
 import { SourceNote } from '@/components/SourceNote';
 import { StatCard } from '@/components/StatCard';
-import { getDailyHistory, getDailySnapshot, getDepartements, getOverview, getRegions, getSalaryTrend } from '@/lib/api';
+import {
+  getDailyHistory,
+  getDailySnapshot,
+  getDepartements,
+  getJobSheet,
+  getJobseekers,
+  getOverview,
+  getRegions,
+  getSalaryTrend,
+} from '@/lib/api';
 import { formatCount, formatDay } from '@/lib/format';
 import { parseRome } from '@/lib/search-params';
 
-/** Fiche d'un métier ROME : volume, salaire, contrats, régions, puis photographie du jour par département et évolution. */
+/**
+ * Fiche d'un métier ROME : volume, salaire, ce qu'est le métier (ROME 4.0),
+ * contrats, régions, photographie du jour et évolution, offres et demandeurs
+ * selon France Travail, puis détail par département.
+ */
 export default async function JobPage({ params }: { params: Promise<{ rome: string }> }) {
   const rome = parseRome((await params).rome);
   if (rome === null) notFound();
 
-  const [overview, trend, regions, daily, history, departements] = await Promise.all([
+  const [overview, trend, regions, daily, history, departements, jobSheet, jobseekers] = await Promise.all([
     getOverview({ rome }),
     getSalaryTrend({ rome }),
     getRegions({ rome }),
     getDailySnapshot({ rome }),
     getDailyHistory({ rome }),
     getDepartements({ rome }),
+    getJobSheet(rome),
+    getJobseekers(rome),
   ]);
   const days = overview.recentWindowDays;
 
@@ -45,6 +62,12 @@ export default async function JobPage({ params }: { params: Promise<{ rome: stri
         <StatCard value={formatCount(overview.closedOffers)} label={`fermées en ${days} jours`} />
         <StatCard value={salaryText(overview.salary)} label="salaire médian brut annuel" hint={sampleText(overview.salary)} />
       </div>
+
+      {jobSheet.sheet !== null && (
+        <Section title="Le métier" subtitle="Selon le répertoire des métiers de France Travail (ROME 4.0)">
+          <JobSheetSection sheet={jobSheet.sheet} />
+        </Section>
+      )}
 
       <Section title="Évolution du salaire médian" subtitle="Brut annuel équivalent temps plein, par mois de publication">
         <SalaryTrendChart points={trend.points} />
@@ -70,6 +93,13 @@ export default async function JobPage({ params }: { params: Promise<{ rome: stri
 
       <Section title="Évolution jour par jour" subtitle={`${history.days} derniers jours de collecte`}>
         <DailyTrendChart points={history.points} />
+      </Section>
+
+      <Section
+        title="Offres et demandeurs d’emploi"
+        subtitle="Selon France Travail, au dernier trimestre publié : combien de demandeurs pour une offre, par département"
+      >
+        <JobseekersSection breakdown={jobseekers} />
       </Section>
 
       <Section title="Par département" subtitle="Offres ouvertes ; touchez un département pour ce métier sur place">

@@ -194,6 +194,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/market/job-sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fiche ROME 4.0 d’un métier : définition, accès, compétences, contextes de travail */
+        get: operations["MarketController_getJobSheet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/market/jobseekers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Offres et demandeurs d’emploi d’un métier par département, au dernier trimestre publié par France Travail */
+        get: operations["MarketController_getJobseekers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/market/daily/snapshot": {
         parameters: {
             query?: never;
@@ -546,6 +580,135 @@ export interface components {
         };
         JobTreeResponse: {
             grandDomains: components["schemas"]["JobTreeGrandDomainResponse"][];
+        };
+        WorkContextGroupResponse: {
+            /** @example CONDITIONS_TRAVAIL */
+            category: string;
+            /** @example Conditions de travail */
+            label: string;
+            /**
+             * @example [
+             *       "Possibilité de télétravail"
+             *     ]
+             */
+            items: string[];
+        };
+        JobSheetResponse: {
+            /** @example M1805 */
+            code: string;
+            /** @example Développeur / Développeuse informatique */
+            label: string;
+            /** @description Définition ; paragraphes séparés par un saut de ligne */
+            definition: string | null;
+            /** @description Accès à l'emploi (diplômes, expérience) */
+            access: string | null;
+            /** @description Autres intitulés du métier */
+            appellations: string[];
+            /** @description Emploi de cadre */
+            executive: boolean;
+            /** @description Accès réglementé (diplôme ou autorisation exigés) */
+            regulated: boolean;
+            /**
+             * @example [
+             *       "Transition numérique"
+             *     ]
+             */
+            transitions: string[];
+            /** @description Faux tant que le pipeline n’a pas encore détaillé la fiche : listes ci-dessous vides */
+            detailed: boolean;
+            /** @description Compétences principales */
+            skills: string[];
+            workContexts: components["schemas"]["WorkContextGroupResponse"][];
+            interests: string[];
+            themes: string[];
+            /**
+             * Format: date-time
+             * @description Dernière lecture de l'API ROME
+             */
+            updatedAt: string | null;
+        };
+        JobSheetResultResponse: {
+            /** @example M1805 */
+            romeCode: string;
+            /** @description Absente tant que le référentiel n’a pas cette fiche */
+            sheet: components["schemas"]["JobSheetResponse"] | null;
+        };
+        JobseekersFiguresResponse: {
+            /**
+             * @description Offres enregistrées dans le trimestre, toutes sources (France Travail et partenaires)
+             * @example 2440
+             */
+            offersAll: number;
+            /**
+             * @description Dont offres déposées à France Travail
+             * @example 30
+             */
+            offersFt: number;
+            /**
+             * @description Demandeurs d’emploi en catégories A, B, C en fin de trimestre
+             * @example 370
+             */
+            jobseekersAbc: number;
+            /**
+             * @description Dont catégorie A
+             * @example 260
+             */
+            jobseekersA: number;
+            /**
+             * @description Demandeurs A, B, C par offre ; null sous minOffersForRatio offres
+             * @example 0.15
+             */
+            jobseekersPerOffer: number | null;
+        };
+        JobseekersDepartementResponse: {
+            /**
+             * @description Offres enregistrées dans le trimestre, toutes sources (France Travail et partenaires)
+             * @example 2440
+             */
+            offersAll: number;
+            /**
+             * @description Dont offres déposées à France Travail
+             * @example 30
+             */
+            offersFt: number;
+            /**
+             * @description Demandeurs d’emploi en catégories A, B, C en fin de trimestre
+             * @example 370
+             */
+            jobseekersAbc: number;
+            /**
+             * @description Dont catégorie A
+             * @example 260
+             */
+            jobseekersA: number;
+            /**
+             * @description Demandeurs A, B, C par offre ; null sous minOffersForRatio offres
+             * @example 0.15
+             */
+            jobseekersPerOffer: number | null;
+            /** @example 75 */
+            departementCode: string;
+            /** @example Paris */
+            departementName: string;
+        };
+        JobseekersBreakdownResponse: {
+            /** @example M1805 */
+            romeCode: string;
+            /**
+             * @description Dernier trimestre publié par France Travail
+             * @example 2026T2
+             */
+            period: string | null;
+            /** @example 2e trimestre 2026 */
+            periodLabel: string | null;
+            /**
+             * @description Offres du trimestre sous lesquelles le ratio n’est pas publié
+             * @example 30
+             */
+            minOffersForRatio: number;
+            /** @description Somme des départements collectés */
+            total: components["schemas"]["JobseekersFiguresResponse"] | null;
+            departements: components["schemas"]["JobseekersDepartementResponse"][];
         };
         AgeDistributionResponse: {
             /**
@@ -982,6 +1145,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobTreeResponse"];
+                };
+            };
+        };
+    };
+    MarketController_getJobSheet: {
+        parameters: {
+            query: {
+                /** @description Code métier ROME */
+                rome: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobSheetResultResponse"];
+                };
+            };
+        };
+    };
+    MarketController_getJobseekers: {
+        parameters: {
+            query: {
+                /** @description Code métier ROME */
+                rome: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobseekersBreakdownResponse"];
                 };
             };
         };

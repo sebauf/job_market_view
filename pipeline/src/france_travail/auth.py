@@ -21,6 +21,10 @@ OFFERS_SCOPE = "api_offresdemploiv2 o2dsoffre"
 # ROME 4.0 Métiers. L'application francetravail.io doit y être abonnée, sinon
 # le jeton est refusé (TokenRefusedError).
 ROME_SCOPE = "api_rome-metiersv1 nomenclatureRome"
+# `api_stats-offres-demandes-emploiv1` + `offresetdemandesemploi` : API
+# « Marché du travail » (vérifié sur l'API, décembre 2026 ; même règle
+# d'abonnement que ci-dessus).
+MARKET_SCOPE = "api_stats-offres-demandes-emploiv1 offresetdemandesemploi"
 # Marge avant expiration : un jeton qui expire entre l'envoi et la réception
 # d'un appel coûterait un 401 et une reprise.
 TOKEN_REFRESH_MARGIN_SECONDS = 60

@@ -126,7 +126,8 @@ with DAG(
     description=(
         "France Travail : balayage complet des offres -> offers, normalisation, "
         "statistiques quotidiennes par métier et département, purge de offers_raw > 14 jours, "
-        "référentiel ROME -> rome_referential"
+        "référentiel ROME -> rome_referential, fiches métiers ROME -> rome_job_sheets, "
+        "offres et demandeurs France Travail par métier et département -> ft_market_quarterly"
     ),
     default_args={"owner": "job_market_view", "retries": 1, "retry_delay": timedelta(minutes=30)},
     schedule="30 2 * * *",
@@ -144,5 +145,17 @@ with DAG(
     )
     purge_raw = pipeline_task("purge_raw", "src.maintenance.purge_raw", timedelta(minutes=15))
     rome_referential = pipeline_task("rome_referential", "src.collect.rome_referential", timedelta(minutes=10))
-    full_scan >> normalize >> market_stats
+    # Un lot de 300 fiches détaillées à 0,8 appel/s : environ 6 minutes.
+    rome_job_sheets = pipeline_task(
+        "rome_job_sheets", "src.collect.rome_job_sheets", timedelta(minutes=20), trigger_rule=TriggerRule.ALL_DONE
+    )
+    # Lot de 12 000 couples métier × département (2 appels chacun, ~50 min)
+    # quand France Travail a publié un trimestre ; un seul appel sinon.
+    ft_market_stats = pipeline_task(
+        "ft_market_stats", "src.collect.ft_market_stats", timedelta(hours=2), trigger_rule=TriggerRule.ALL_DONE
+    )
+    full_scan >> normalize >> market_stats >> ft_market_stats
     full_scan >> purge_raw
+    # Après le référentiel, jamais en même temps : l'API ROME limite à 1 appel/s
+    # par application, deux clients en parallèle se gêneraient (429).
+    rome_referential >> rome_job_sheets

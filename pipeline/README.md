@@ -14,6 +14,8 @@ cp .env.example .env                 # MONGODB_URI, FT_CLIENT_ID, FT_CLIENT_SECR
 .venv/bin/python -m src.aggregate.market_stats  # photographie du jour par métier et département
 .venv/bin/python -m src.maintenance.purge_raw   # purge du brut > 14 jours (supprime des données)
 .venv/bin/python -m src.collect.rome_referential  # référentiel ROME -> rome_referential (API ROME 4.0)
+.venv/bin/python -m src.collect.rome_job_sheets   # fiches métiers ROME -> rome_job_sheets (même API)
+.venv/bin/python -m src.collect.ft_market_stats   # offres et demandeurs par métier × département -> ft_market_quarterly
 .venv/bin/python -m pytest                      # tests : ni réseau ni base
 ```
 
@@ -138,6 +140,71 @@ Tâche `rome_referential` du DAG, chaque nuit, indépendante du balayage. Tant
 qu'elle n'a pas tourné, le backend classe quand même les offres (la
 hiérarchie se lit dans le code) mais n'affiche que les codes des grands
 domaines et des domaines.
+
+## Fiches métiers ROME (`rome_job_sheets`)
+
+L'écran métier de l'app montre, à côté des chiffres tirés des offres, ce
+qu'est le métier : définition, accès à l'emploi, appellations, compétences
+principales, contextes de travail, centres d'intérêt, emploi cadre ou
+réglementé, transitions. Même API (**ROME 4.0 - Métiers**), même jeton et même
+débit que le référentiel. Deux contraintes de l'API, relevées en décembre 2026,
+imposent deux étapes :
+
+- la liste `GET /metiers/metier` rend les 1 923 fiches en un appel (~3 Mo),
+  mais refuse en 400 (« n'est pas selectionnable ») les compétences, les
+  contextes de travail, les centres d'intérêt, les thèmes et `obsolete` ; elle
+  n'accepte que `code,libelle,definition,accesEmploi,emploiCadre,
+  emploiReglemente,transition*,appellations(libelle)` ;
+- `GET /metiers/metier/{code}` rend tout, mais à 1 appel/s par application
+  (`X-Ratelimit-*-Clientidlimiter`) : une demi-heure pour tout le référentiel.
+
+Chaque nuit : la liste (vérifiée : au moins 1 500 fiches, sinon rien n'est
+écrit et la tâche sort en code 1), puis un lot de 300 fiches détaillées
+(jamais détaillées d'abord, puis les plus anciennes), environ 6 minutes.
+Tout le référentiel est détaillé en 7 nuits, puis rafraîchi au même rythme.
+Une fiche en échec est retentée au lot suivant ; un lot entièrement en échec
+sort en code 1. Les textes arrivent avec des `\n` littéraux, remplacés par de
+vrais sauts de ligne.
+
+Tâche `rome_job_sheets` du DAG, après `rome_referential` (`all_done`) : les
+deux ne tournent jamais ensemble, elles se partageraient la limite de
+1 appel/s. Les mobilités entre métiers ne sont pas sélectionnables
+(`mobilites` répond 400).
+
+## Offres et demandeurs France Travail (`ft_market_quarterly`)
+
+Pour dire combien de demandeurs d'emploi il y a pour une offre, par métier et
+par département, le pipeline recopie deux indicateurs trimestriels de l'API
+**Marché du travail** (`stats-offres-demandes-emploi/v1`, scopes
+`api_stats-offres-demandes-emploiv1 offresetdemandesemploi`, abonnement de
+l'application requis) :
+
+| Indicateur | Appel (POST) | Nomenclature | Gardé |
+|---|---|---|---|
+| `OFF_1` offres enregistrées dans le trimestre | `indicateur/stat-offres` | `ORIGINEOFF` | `PE` (France Travail), `TOFF` (toutes sources), et leurs cumuls 12 mois |
+| `DE_1` demandeurs en fin de trimestre | `indicateur/stat-demandeurs` | `CATCAND` | `A`, `ABC` |
+
+Contraintes relevées en décembre 2026 : un appel par territoire × métier ×
+indicateur (ni liste de codes ni filtre de période, champs inconnus ignorés en
+silence), tout l'historique depuis 2021T1 à chaque réponse (jusqu'à ~1,5 Mo),
+réponse vide = 200 sans `listeValeursParPeriode`, code ROME inconnu = 404,
+effectifs **arrondis à la dizaine**, `codeTypeNomenclature` obligatoire.
+
+Seuls les couples métier × département déjà vus par notre collecte
+(`market_stats_daily`, ~62 000) sont lus. Un document par couple : série par
+trimestre et dernier trimestre (`latest`), `status` (`ok`, `empty`,
+`unknown_code`), `sourceVersion` = `datMaj` de la publication. Chaque nuit,
+après `market_stats` (`all_done`) : un appel témoin (Paris × M1805) lit la
+date de publication ; on relit au plus 12 000 couples jamais lus ou lus pour
+une publication antérieure (2 appels chacun, ~50 min à 8 appels/s). Après une
+publication trimestrielle, tout est relu en 6 nuits ; sinon la tâche ne fait
+qu'un appel. Un couple en échec est retenté la nuit suivante ; un lot
+entièrement en échec sort en code 1.
+
+Non utilisés pour l'instant, mais disponibles : embauches (`stat-embauches`,
+`CATCANDxDUREEEMP`), tension annuelle (`stat-perspective-employeur`,
+`TYPE_TENSION`, 8 composantes), dynamique de l'emploi par territoire
+(`stat-dynamique-emploi`, `DYNEMP`, activité `MOYENNE`).
 
 ## Stockage : compression zstd et rétention du brut
 

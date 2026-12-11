@@ -2,7 +2,9 @@ import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { CLOCK } from 'src/shared/infrastructure/clock/clock';
 import { authAs, closeApp, createTestApp, jsonOf } from 'src/testing/http';
 import { MarketReadModel } from '../application/ports/market.read-model';
+import { GetJobSheetQuery } from '../application/queries/get-job-sheet.query';
 import { GetJobTreeQuery } from '../application/queries/get-job-tree.query';
+import { GetJobseekersQuery } from '../application/queries/get-jobseekers.query';
 import { GetMarketFiltersQuery } from '../application/queries/get-market-filters.query';
 import { GetMarketOverviewQuery } from '../application/queries/get-market-overview.query';
 import { GetRegionsQuery } from '../application/queries/get-regions.query';
@@ -24,6 +26,8 @@ describe('Market — API', () => {
         GetRegionsQuery,
         GetMarketFiltersQuery,
         GetJobTreeQuery,
+        GetJobSheetQuery,
+        GetJobseekersQuery,
         { provide: CLOCK, useValue: () => new Date('2026-12-09T12:00:00Z') },
         { provide: MarketReadModel, useValue: new FakeMarketReadModel() },
       ],
@@ -32,7 +36,7 @@ describe('Market — API', () => {
 
   afterEach(() => closeApp(app));
 
-  it.each(['overview', 'jobs', 'salary-trend', 'regions', 'filters', 'job-tree'])('exige un jeton sur /market/%s', async (path) => {
+  it.each(['overview', 'jobs', 'salary-trend', 'regions', 'filters', 'job-tree', 'job-sheet?rome=M1805', 'jobseekers?rome=M1805'])('exige un jeton sur /market/%s', async (path) => {
     expect((await app.inject({ method: 'GET', url: `/api/v1/market/${path}` })).statusCode).toBe(401);
   });
 
@@ -75,5 +79,37 @@ describe('Market — API', () => {
       ['D', 20],
       ['K', 80],
     ]);
+  });
+
+  it('renvoie la fiche ROME d’un métier', async () => {
+    const response = await app.inject({ method: 'GET', url: '/api/v1/market/job-sheet?rome=m1805', headers: authAs() });
+
+    expect(response.statusCode).toBe(200);
+    expect(jsonOf<{ romeCode: string; sheet: { label: string; detailed: boolean } }>(response)).toMatchObject({
+      romeCode: 'M1805',
+      sheet: { label: 'Développeur / Développeuse informatique', detailed: true },
+    });
+  });
+
+  it('renvoie une fiche nulle pour un métier absent du référentiel', async () => {
+    const response = await app.inject({ method: 'GET', url: '/api/v1/market/job-sheet?rome=K2304', headers: authAs() });
+
+    expect(response.statusCode).toBe(200);
+    expect(jsonOf<{ sheet: unknown }>(response).sheet).toBeNull();
+  });
+
+  it('exige un code ROME bien formé pour la fiche', async () => {
+    const missing = await app.inject({ method: 'GET', url: '/api/v1/market/job-sheet', headers: authAs() });
+    const invalid = await app.inject({ method: 'GET', url: '/api/v1/market/job-sheet?rome=xx', headers: authAs() });
+
+    expect(missing.statusCode).toBe(400);
+    expect(jsonOf<{ code: string }>(invalid).code).toBe('INVALID_ROME_CODE');
+  });
+
+  it('renvoie offres et demandeurs par département', async () => {
+    const response = await app.inject({ method: 'GET', url: '/api/v1/market/jobseekers?rome=M1805', headers: authAs() });
+
+    expect(response.statusCode).toBe(200);
+    expect(jsonOf<{ period: string; departements: unknown[] }>(response)).toMatchObject({ period: '2026T2' });
   });
 });

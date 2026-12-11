@@ -1,13 +1,17 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { GetJobSheetQuery } from '../application/queries/get-job-sheet.query';
 import { GetJobTreeQuery } from '../application/queries/get-job-tree.query';
+import { GetJobseekersQuery } from '../application/queries/get-jobseekers.query';
 import { GetMarketFiltersQuery } from '../application/queries/get-market-filters.query';
 import { GetMarketOverviewQuery } from '../application/queries/get-market-overview.query';
 import { GetRegionsQuery } from '../application/queries/get-regions.query';
 import { GetSalaryTrendQuery } from '../application/queries/get-salary-trend.query';
 import { GetTopJobsQuery } from '../application/queries/get-top-jobs.query';
-import { MarketScopeQueryDto, RegionsQueryDto, TopJobsQueryDto } from './dto/market.query';
+import { JobSheetQueryDto, MarketScopeQueryDto, RegionsQueryDto, TopJobsQueryDto } from './dto/market.query';
 import {
+  JobSheetResultResponse,
+  JobseekersBreakdownResponse,
   JobTreeResponse,
   MarketFiltersResponse,
   MarketOverviewResponse,
@@ -27,6 +31,8 @@ export class MarketController {
     private readonly regionBreakdown: GetRegionsQuery,
     private readonly filters: GetMarketFiltersQuery,
     private readonly jobTree: GetJobTreeQuery,
+    private readonly jobSheet: GetJobSheetQuery,
+    private readonly jobseekers: GetJobseekersQuery,
   ) {}
 
   @Get('overview')
@@ -71,5 +77,21 @@ export class MarketController {
   @ApiResponse({ status: 200, type: JobTreeResponse })
   getJobTree(): Promise<JobTreeResponse> {
     return this.jobTree.execute();
+  }
+
+  @Get('job-sheet')
+  @ApiOperation({ summary: 'Fiche ROME 4.0 d’un métier : définition, accès, compétences, contextes de travail' })
+  @ApiResponse({ status: 200, type: JobSheetResultResponse })
+  getJobSheet(@Query() query: JobSheetQueryDto): Promise<JobSheetResultResponse> {
+    return this.jobSheet.execute(query);
+  }
+
+  @Get('jobseekers')
+  @ApiOperation({
+    summary: 'Offres et demandeurs d’emploi d’un métier par département, au dernier trimestre publié par France Travail',
+  })
+  @ApiResponse({ status: 200, type: JobseekersBreakdownResponse })
+  getJobseekers(@Query() query: JobSheetQueryDto): Promise<JobseekersBreakdownResponse> {
+    return this.jobseekers.execute(query);
   }
 }

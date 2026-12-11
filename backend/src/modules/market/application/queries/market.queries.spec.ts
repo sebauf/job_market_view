@@ -1,5 +1,7 @@
 import { MIN_SALARY_SAMPLE } from '../../domain/salary-policy';
-import { defaultMarketData, FakeMarketReadModel } from '../../testing/fakes';
+import { defaultMarketData, FakeMarketReadModel, ftMarketCouple, m1805Sheet } from '../../testing/fakes';
+import { GetJobSheetQuery } from './get-job-sheet.query';
+import { GetJobseekersQuery } from './get-jobseekers.query';
 import { GetMarketFiltersQuery } from './get-market-filters.query';
 import { GetMarketOverviewQuery } from './get-market-overview.query';
 import { GetRegionsQuery, NO_REGION_LABEL } from './get-regions.query';
@@ -119,5 +121,71 @@ describe('GetMarketFiltersQuery', () => {
     expect(filters.dataAsOf).toBe('2026-12-09T02:00:00.000Z');
     expect(filters.salarySteps[0]).toBe(20_000);
     expect(filters.salarySteps).toEqual([...filters.salarySteps].sort((a, b) => a - b));
+  });
+});
+
+describe('GetJobSheetQuery', () => {
+  it('présente la fiche : compétences dédoublonnées, contextes groupés, transitions nommées', async () => {
+    const result = await new GetJobSheetQuery(new FakeMarketReadModel()).execute({ rome: ' m1805 ' });
+
+    expect(result.romeCode).toBe('M1805');
+    expect(result.sheet).toMatchObject({
+      detailed: true,
+      skills: ['Concevoir une application web', 'Anglais technique'],
+      transitions: ['Transition numérique'],
+      updatedAt: '2026-12-11T02:40:00.000Z',
+    });
+    expect(result.sheet?.workContexts.map((group) => group.items.length)).toEqual([2, 1]);
+  });
+
+  it('signale une fiche pas encore détaillée', async () => {
+    const data = defaultMarketData();
+    data.jobSheets = [{ ...m1805Sheet(), keySkills: [], workContexts: [], detailsSeenAt: null }];
+
+    const result = await new GetJobSheetQuery(new FakeMarketReadModel(data)).execute({ rome: 'M1805' });
+
+    expect(result.sheet).toMatchObject({ detailed: false, skills: [], workContexts: [] });
+  });
+
+  it('renvoie une fiche nulle pour un code absent', async () => {
+    const result = await new GetJobSheetQuery(new FakeMarketReadModel()).execute({ rome: 'K2304' });
+
+    expect(result).toEqual({ romeCode: 'K2304', sheet: null });
+  });
+});
+
+describe('GetJobseekersQuery', () => {
+  it('garde le dernier trimestre, classe par demandeurs et somme les départements', async () => {
+    const result = await new GetJobseekersQuery(new FakeMarketReadModel()).execute({ rome: 'm1805' });
+
+    expect(result).toMatchObject({ romeCode: 'M1805', period: '2026T2', periodLabel: '2e trimestre 2026', minOffersForRatio: 30 });
+    expect(result.departements.map((row) => row.departementCode)).toEqual(['75', '69']);
+    expect(result.total).toMatchObject({ offersAll: 2460, offersFt: 40, jobseekersAbc: 570, jobseekersA: 410 });
+    expect(result.total?.jobseekersPerOffer).toBeCloseTo(570 / 2460);
+  });
+
+  it('ne publie pas de ratio pour un département sous le seuil d’offres', async () => {
+    const result = await new GetJobseekersQuery(new FakeMarketReadModel()).execute({ rome: 'M1805' });
+
+    expect(result.departements.find((row) => row.departementCode === '69')?.jobseekersPerOffer).toBeNull();
+    expect(result.departements.find((row) => row.departementCode === '75')?.jobseekersPerOffer).toBeCloseTo(370 / 2440);
+  });
+
+  it('compte une valeur manquante pour zéro', async () => {
+    const data = defaultMarketData();
+    data.ftMarket = [ftMarketCouple({ offersFt: null, jobseekersA: null })];
+
+    const result = await new GetJobseekersQuery(new FakeMarketReadModel(data)).execute({ rome: 'M1805' });
+
+    expect(result.total).toMatchObject({ offersFt: 0, jobseekersA: 0 });
+  });
+
+  it('rien tant que la collecte n’a pas tourné', async () => {
+    const data = defaultMarketData();
+    data.ftMarket = [];
+
+    const result = await new GetJobseekersQuery(new FakeMarketReadModel(data)).execute({ rome: 'M1805' });
+
+    expect(result).toMatchObject({ period: null, periodLabel: null, total: null, departements: [] });
   });
 });
