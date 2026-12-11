@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { OfferSummary } from '@/lib/api';
-import { formatSalaryRange, formatShortDate } from '@/lib/format';
+import { formatCompany, formatSalaryRange, formatShortDate } from '@/lib/format';
 
 /** Une offre dans une liste : de quoi décider d'ouvrir le détail, sur un écran de téléphone. */
 export function OfferCard({ offer }: { offer: OfferSummary }) {
@@ -13,7 +13,7 @@ export function OfferCard({ offer }: { offer: OfferSummary }) {
       >
         <p className="font-semibold text-foreground leading-snug">{offer.title}</p>
         <p className="mt-0.5 text-sm text-muted truncate">
-          {[offer.company, offer.place].filter((part) => part !== null).join(' · ') || 'Lieu non précisé'}
+          {formatCompany(offer.company, offer.companyVia)} · {offer.place ?? 'Lieu non précisé'}
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
           <span className="rounded-full bg-accent-soft text-accent px-2 py-0.5 font-medium">{offer.contract.label}</span>

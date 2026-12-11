@@ -77,3 +77,25 @@ export function formatDays(days: number): string {
   const digits = days < 2 ? 1 : 0;
   return `${days.toLocaleString('fr-FR', { maximumFractionDigits: digits, minimumFractionDigits: 0 })} j`;
 }
+
+/**
+ * Graphie usuelle des partenaires les plus fréquents, que l'API écrit en
+ * majuscules (`origineOffre.partenaires[].nom`, décembre 2026 : DIRECTEMPLOI
+ * 61 103 offres sans nom d'entreprise, INDEED 6 152). Un partenaire absent
+ * de la table s'affiche tel que l'API l'écrit.
+ */
+const PARTNER_DISPLAY_NAMES: Record<string, string> = {
+  DIRECTEMPLOI: 'DirectEmploi',
+  INDEED: 'Indeed',
+};
+
+/**
+ * Entreprise d'une offre : son nom, ou « Entreprise non communiquée », suivi
+ * du partenaire qui a transmis l'offre quand il est connu. Rien n'est deviné
+ * (cf. pipeline/src/refine/company.py).
+ */
+export function formatCompany(company: string | null, via: string | null): string {
+  if (company !== null) return company;
+  if (via === null) return 'Entreprise non communiquée';
+  return `Entreprise non communiquée (offre ${PARTNER_DISPLAY_NAMES[via.toUpperCase()] ?? via})`;
+}

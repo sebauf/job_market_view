@@ -13,6 +13,7 @@ export function anOfferSummary(overrides: Partial<OfferSummaryView> = {}): Offer
     id: '201ABCD',
     title: 'Agent de tri de colis (H/F)',
     company: 'Colis Express',
+    companyVia: null,
     place: '76 - Sandouville',
     regionName: 'Normandie',
     romeCode: 'K2304',

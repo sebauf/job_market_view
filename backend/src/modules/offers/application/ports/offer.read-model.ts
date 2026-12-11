@@ -21,7 +21,10 @@ export interface OfferSalaryView {
 export interface OfferSummaryView {
   id: string;
   title: string;
+  /** Nom publié par le recruteur ; `null` quand l'offre ne le donne pas. */
   company: string | null;
+  /** Sans nom d'entreprise : partenaire qui a transmis l'offre (« DIRECTEMPLOI »), sinon `null`. */
+  companyVia: string | null;
   place: string | null;
   regionName: string | null;
   romeCode: string | null;

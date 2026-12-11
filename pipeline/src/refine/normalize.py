@@ -1,4 +1,4 @@
-"""Normalisation des offres : lieu, contrat, temps de travail, salaire.
+"""Normalisation des offres : lieu, contrat, temps de travail, salaire, entreprise.
 
     python -m src.refine.normalize
 
@@ -10,8 +10,9 @@ et écrit à côté, dans la même offre, un sous-document `normalized` :
         location:    {level, communeCode, departementCode, regionCode, latitude, ...},
         contract:    {code, category, permanent, durationDays, workStudy, ...},
         workingTime: {weeklyHours, fullTime, label},
-        salary:      {status, period, min, max, annualMin, fullTimeAnnualMin, flags, ...},
+        salary:      {status, period, declaredPeriod, min, max, annualMin, fullTimeAnnualMin, flags, ...},
         comparableSalary: {min, max, mid} | None,
+        company:     {name, key, status, via, intermediary},
     }
 
 `comparableSalary` est le salaire **exploitable** (brut annuel temps plein,
@@ -26,10 +27,11 @@ incrémenter la version : la nuit suivante recalcule tout le stock, offres
 fermées comprises (elles sont l'historique).
 
 Les règles elles-mêmes sont des fonctions pures (`geography`, `contract`,
-`salary`) ; ce module ne fait que lire, appeler et écrire. Chaque passage est
+`salary`, `minimum_wage`, `company`) ; ce module ne fait que lire, appeler et écrire. Chaque passage est
 journalisé dans `ingestion_runs` (`kind = "normalize"`) avec la répartition
 des résultats : une hausse des salaires `unparsed` signale un nouveau format
-de libellé côté France Travail.
+de libellé côté France Travail ; la répartition des statuts d'entreprise
+suit la part d'offres sans nom.
 """
 import logging
 import sys
@@ -42,9 +44,11 @@ from pymongo import UpdateOne
 from pymongo.database import Database
 
 from src.clock import naive_utc_now
+from src.refine.company import normalize_company
 from src.refine.contract import normalize_contract, normalize_working_time
 from src.refine.geography import normalize_location
-from src.refine.salary import MINIMUM_HOURLY_WAGE, MINIMUM_HOURLY_WAGE_MAYOTTE, normalize_salary
+from src.refine.minimum_wage import minimum_hourly_wage, parse_creation_date
+from src.refine.salary import SalaryContext, normalize_salary
 from src.refine.salary_value import comparable_salary_range
 
 log = logging.getLogger(__name__)
@@ -52,26 +56,40 @@ log = logging.getLogger(__name__)
 # À incrémenter à chaque changement d'une règle de normalisation : toutes les
 # offres sont alors recalculées au passage suivant.
 # 2 : ajout de `comparableSalary`.
-NORMALIZATION_VERSION = 2
+# 3 : incohérences relevées sur la base de production (décembre 2026) —
+#     période corrigée quand le montant la contredit (`period_corrected`),
+#     fourchette trop large exclue (`range_too_wide`), montant seul d'un
+#     commentaire lu comme mensuel (`assumed_period`), « 39 heures » n'est plus
+#     une période horaire, toute l'alternance exclue (`work_study`), moins de
+#     10 h par semaine signalé (`short_hours`), montant nul illisible, SMIC
+#     daté selon la création de l'offre ; ajout de `company`. Les médianes
+#     de `market_stats_daily` changent le jour du passage (pipeline/README.md).
+NORMALIZATION_VERSION = 3
 NORMALIZE = "normalize"
 # Taille des lots d'écriture : assez pour amortir les allers-retours, assez
 # peu pour garder la mémoire du Pod stable (≈ 1 000 offres de quelques Ko).
 BATCH_SIZE = 1000
-MAYOTTE = "976"
 
 
 def normalize_offer(payload: dict) -> dict:
-    """Les quatre normalisations d'une offre ; fonction pure, ne lève pas sur une offre incomplète."""
+    """Les normalisations d'une offre ; fonction pure, ne lève pas sur une offre incomplète."""
     location = normalize_location(payload.get("lieuTravail"))
+    contract = normalize_contract(payload)
     working_time = normalize_working_time(payload)
-    minimum_wage = MINIMUM_HOURLY_WAGE_MAYOTTE if location["departementCode"] == MAYOTTE else MINIMUM_HOURLY_WAGE
-    salary = normalize_salary(payload.get("salaire"), working_time["weeklyHours"], working_time["fullTime"], minimum_wage)
+    salary_context = SalaryContext(
+        weekly_hours=working_time["weeklyHours"],
+        full_time=working_time["fullTime"],
+        minimum_hourly_wage=minimum_hourly_wage(parse_creation_date(payload.get("dateCreation")), location["departementCode"]),
+        work_study=contract["workStudy"],
+    )
+    salary = normalize_salary(payload.get("salaire"), salary_context)
     return {
         "location": location,
-        "contract": normalize_contract(payload),
+        "contract": contract,
         "workingTime": working_time,
         "salary": salary,
         "comparableSalary": comparable_salary_range(salary),
+        "company": normalize_company(payload, contract["workStudy"]),
     }
 
 
@@ -143,6 +161,8 @@ class _NormalizationStats:
         self.contract_categories: Counter[str] = Counter()
         self.salary_statuses: Counter[str] = Counter()
         self.salary_flags: Counter[str] = Counter()
+        self.company_statuses: Counter[str] = Counter()
+        self.intermediaries = 0
 
     def add(self, normalized: dict) -> None:
         self.processed += 1
@@ -151,6 +171,9 @@ class _NormalizationStats:
         salary = normalized["salary"]
         self.salary_statuses[salary["status"]] += 1
         self.salary_flags.update(salary.get("flags", []))
+        company = normalized["company"]
+        self.company_statuses[company["status"]] += 1
+        self.intermediaries += company["intermediary"]
 
     def summary(self) -> dict:
         return {
@@ -159,6 +182,8 @@ class _NormalizationStats:
             "contractCategories": dict(self.contract_categories),
             "salaryStatuses": dict(self.salary_statuses),
             "salaryFlags": dict(self.salary_flags),
+            "companyStatuses": dict(self.company_statuses),
+            "intermediaries": self.intermediaries,
         }
 
 
@@ -169,13 +194,14 @@ def main() -> int:
     with open_database() as db:
         summary = normalize_offers(db, naive_utc_now())
     log.info(
-        "normalisation %s : %d offres ; lieux %s ; contrats %s ; salaires %s ; anomalies %s",
+        "normalisation %s : %d offres ; lieux %s ; contrats %s ; salaires %s ; anomalies %s ; entreprises %s",
         summary["runId"],
         summary["processed"],
         summary["locationLevels"],
         summary["contractCategories"],
         summary["salaryStatuses"],
         summary["salaryFlags"],
+        summary["companyStatuses"],
     )
     return 0
 

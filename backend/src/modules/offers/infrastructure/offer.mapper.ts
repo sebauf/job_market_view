@@ -18,6 +18,7 @@ export function toOfferSummary(doc: OfferDocument): OfferSummaryView {
     id: doc._id,
     title: text(payload.intitule) ?? 'Offre sans intitulé',
     company: text(payload.entreprise?.nom),
+    companyVia: companyVia(doc),
     place: text(payload.lieuTravail?.libelle),
     regionName: text(normalized?.location?.regionName),
     romeCode: text(payload.romeCode),
@@ -55,6 +56,17 @@ export function toOfferDetail(doc: OfferDocument): OfferDetailView {
     franceTravailUrl: franceTravailOfferUrl(doc._id),
     partnerUrl: httpsUrl(payload.origineOffre?.urlOrigine),
   };
+}
+
+/**
+ * Partenaire qui a transmis une offre **sans nom d'entreprise** (« offre
+ * DirectEmploi »), `null` si l'entreprise est nommée ou si aucun partenaire
+ * n'est cité. Lu dans la normalisation, sinon dans le payload pour une offre
+ * pas encore normalisée en version 3.
+ */
+function companyVia({ payload, normalized }: OfferDocument): string | null {
+  if (text(payload.entreprise?.nom) !== null) return null;
+  return text(normalized?.company?.via) ?? text(payload.origineOffre?.partenaires?.[0]?.nom);
 }
 
 function text(value: unknown): string | null {

@@ -25,7 +25,13 @@ describe('OfferCard', () => {
       />,
     );
 
-    expect(screen.getByText('Lieu non précisé')).toBeInTheDocument();
+    expect(screen.getByText('Entreprise non communiquée · Lieu non précisé')).toBeInTheDocument();
     expect(screen.queryByText(/\/ an/)).not.toBeInTheDocument();
+  });
+
+  it('nomme le partenaire quand l’entreprise n’est pas communiquée', () => {
+    render(<OfferCard offer={anOffer({ company: null, companyVia: 'DIRECTEMPLOI' })} />);
+
+    expect(screen.getByText('Entreprise non communiquée (offre DirectEmploi) · 76 - Sandouville')).toBeInTheDocument();
   });
 });

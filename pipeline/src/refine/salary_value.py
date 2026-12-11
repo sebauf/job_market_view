@@ -23,6 +23,8 @@ from src.refine.salary import (
     FLAG_BELOW_MINIMUM_WAGE,
     FLAG_IMPLAUSIBLY_HIGH,
     FLAG_MIN_ABOVE_MAX,
+    FLAG_RANGE_TOO_WIDE,
+    FLAG_WORK_STUDY,
     STATUS_PARSED,
 )
 
@@ -30,9 +32,20 @@ from src.refine.salary import (
 # - `min_above_max` : fourchette incohérente, le milieu ne veut rien dire ;
 # - `below_minimum_wage` : sous 95 % du SMIC temps plein, presque toujours un
 #   temps partiel non déclaré ou une erreur de période ;
-# - `implausibly_high` : erreur de saisie (zéros en trop, mauvaise période).
-# `assumed_full_time` n'écarte pas l'offre : c'est une hypothèse, pas une anomalie.
-EXCLUDED_SALARY_FLAGS = frozenset({FLAG_MIN_ABOVE_MAX, FLAG_BELOW_MINIMUM_WAGE, FLAG_IMPLAUSIBLY_HIGH})
+# - `implausibly_high` : erreur de saisie (zéros en trop, mauvaise période) ;
+# - `range_too_wide` (v3) : maximum plus de 3 fois le minimum, le milieu ne
+#   représente aucun salaire réel ;
+# - `work_study` (v3) : **toute** l'alternance. Un apprenti est payé en
+#   pourcentage du SMIC selon son âge : ses salaires tireraient la médiane d'un
+#   métier vers le bas. En v2, seuls les alternants sous le SMIC sortaient,
+#   ce qui gardait les mieux payés et biaisait le calcul vers le haut.
+# N'écartent pas l'offre, car ce sont des hypothèses ou des signaux de suivi,
+# pas des anomalies : `assumed_full_time`, `assumed_period` (montant seul lu
+# comme mensuel), `period_corrected` (la correction est sûre, cf.
+# salary.PERIOD_CORRECTIONS), `short_hours` (moins de 10 h par semaine).
+EXCLUDED_SALARY_FLAGS = frozenset(
+    {FLAG_MIN_ABOVE_MAX, FLAG_BELOW_MINIMUM_WAGE, FLAG_IMPLAUSIBLY_HIGH, FLAG_RANGE_TOO_WIDE, FLAG_WORK_STUDY}
+)
 
 
 def comparable_salary_range(salary: dict | None) -> dict | None:

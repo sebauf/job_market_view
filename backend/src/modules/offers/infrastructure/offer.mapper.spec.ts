@@ -32,6 +32,7 @@ describe('toOfferSummary', () => {
       id: 'TEST002',
       title: 'Opérateur station de triage (H/F)',
       company: 'Tri Nord',
+      companyVia: null,
       place: '51 - MATOUGUES',
       regionName: 'Grand Est',
       romeCode: 'K2304',
@@ -48,6 +49,7 @@ describe('toOfferSummary', () => {
     expect(summary).toMatchObject({
       title: 'Offre sans intitulé',
       company: null,
+      companyVia: null,
       regionName: null,
       contract: { category: 'unknown', label: 'Non précisé', detail: null },
       salary: { label: null, fullTimeAnnualMin: null, fullTimeAnnualMax: null },
@@ -59,6 +61,29 @@ describe('toOfferSummary', () => {
     expect(toOfferSummary(aDocument({ payload: { salaire: { commentaire: 'Selon profil' } } })).salary.label).toBe(
       'Selon profil',
     );
+  });
+});
+
+describe('entreprise non communiquée', () => {
+  const unnamed = { origineOffre: { origine: '2', partenaires: [{ nom: 'DIRECTEMPLOI' }, { nom: 'INDEED' }] } };
+
+  it('nomme le partenaire normalisé quand l’entreprise manque', () => {
+    const doc = aDocument({
+      payload: unnamed,
+      normalized: { company: { name: null, status: 'partner_unnamed', via: 'DIRECTEMPLOI', intermediary: false } },
+    });
+
+    expect(toOfferSummary(doc)).toMatchObject({ company: null, companyVia: 'DIRECTEMPLOI' });
+  });
+
+  it('lit le premier partenaire du payload pour une offre pas encore normalisée en version 3', () => {
+    expect(toOfferSummary(aDocument({ payload: unnamed })).companyVia).toBe('DIRECTEMPLOI');
+  });
+
+  it('ne cite pas de partenaire quand l’entreprise est nommée', () => {
+    const doc = aDocument({ payload: { ...unnamed, entreprise: { nom: 'Tri Nord' } } });
+
+    expect(toOfferSummary(doc)).toMatchObject({ company: 'Tri Nord', companyVia: null });
   });
 });
 

@@ -44,27 +44,75 @@ fonctions pures :
 | `location` | `geography.py` | `level` (`commune`, `departement`, `region`, `country`, `foreign`, `unknown`), `communeCode` (INSEE), `departementCode`, `regionCode` et `regionName` (COG INSEE), `postalCode`, `latitude`/`longitude` contrôlées |
 | `contract` | `contract.py` | `code` de l'API, `category` (`cdi`, `cdd`, `interim`, `seasonal`, `self_employed`, `other`, `unknown`), `permanent`, `durationDays`, `workStudy` (alternance), `insertion` |
 | `workingTime` | `contract.py` | `weeklyHours`, `fullTime` |
-| `salary` | `salary.py` | `status` (`parsed`, `absent`, `unparsed`), `source` (`label` ou `comment`), `period`, `currency`, `basis` (`gross`/`net`), `min`/`max`, `monthsPerYear`, `annualMin`/`annualMax` (brut annuel versé), `fullTimeAnnualMin`/`Max` (équivalent temps plein 35 h), `flags` |
+| `salary` | `salary.py` | `status` (`parsed`, `absent`, `unparsed`), `source` (`label` ou `comment`), `period` (après correction), `declaredPeriod` (saisie), `currency`, `basis` (`gross`/`net`), `min`/`max`, `monthsPerYear`, `annualMin`/`annualMax` (brut annuel versé), `fullTimeAnnualMin`/`Max` (équivalent temps plein 35 h), `flags` |
 | `comparableSalary` | `salary_value.py` | salaire **exploitable** `{min, max, mid}` (brut annuel temps plein, en euros, hors drapeaux d'exclusion), `null` sinon — champ plat lu par le backend (filtre, comptes, médianes) |
+| `company` | `company.py` | `name` (tel que publié), `key` (nom replié : casse, accents, formes juridiques, « France » final), `status` (`named`, `anonymous`, `partner_unnamed`), `via` (premier partenaire), `intermediary` (NAF 78, ou 85 en alternance) |
+
+Drapeaux de salaire (`salary.flags`) :
+
+| Drapeau | Sens | Exclu de `comparableSalary` |
+|---|---|---|
+| `min_above_max` | bornes inversées (remises dans l'ordre) | oui |
+| `below_minimum_wage` | sous 95 % du SMIC en vigueur à la création de l'offre (`minimum_wage.py`) | oui |
+| `implausibly_high` | plus de 300 000 € brut annuel temps plein | oui |
+| `range_too_wide` | maximum plus de 3 fois le minimum | oui |
+| `work_study` | alternance : payée en % du SMIC, jamais comparée au SMIC | oui, toute l'alternance |
+| `period_corrected` | période du libellé (en euros) relue d'après le montant (« Mensuel de 12.31 Euros » → horaire) ; jamais pour un commentaire libre | non |
+| `assumed_period` | commentaire sans période, montant seul de 1 000 à 10 000 € lu comme mensuel | non |
+| `assumed_full_time` | durée du travail inconnue, temps plein supposé | non |
+| `short_hours` | moins de 10 h par semaine (suivi) | non |
 
 - **Incrémental** : seules les offres nouvelles, actualisées
   (`dateActualisation`) ou normalisées par une autre `NORMALIZATION_VERSION`
   sont traitées. Changer une règle = incrémenter cette version.
 - **Rien n'est corrigé en silence** : un salaire sous le SMIC, invraisemblable
-  ou supposé à temps plein porte un drapeau dans `salary.flags`. La décision
+  ou supposé à temps plein porte un drapeau dans `salary.flags`. Les deux
+  seules corrections (période contredite par le montant, période supposée
+  d'un montant seul) portent elles aussi leur drapeau. La décision
   d'exclure est prise une seule fois, dans `salary_value.py`, et écrite dans
   `comparableSalary` : le backend ne connaît pas les drapeaux. Pourquoi un
   champ plat plutôt qu'un filtre sur `flags` : un tableau rend tout index
   « multiclé », et un index multiclé ne peut jamais répondre seul à une
   requête (lecture couverte) ; les comptes des filtres de l'app le peuvent
   grâce à ce champ (index `offer_facets` du backend). Changer la règle =
-  incrémenter `NORMALIZATION_VERSION` (passée à 2 pour ce champ).
+  incrémenter `NORMALIZATION_VERSION` (2 pour ce champ, 3 pour les
+  corrections de salaire et l'entreprise, cf. « Normalisation v3 » plus bas).
 - Chaque passage est journalisé dans `ingestion_runs` (`kind: "normalize"`) avec
   la répartition des niveaux de lieu, des catégories de contrat, des statuts et
-  des drapeaux de salaire : une hausse de `unparsed` signale un nouveau format
-  de libellé chez France Travail.
-- Seuils à tenir à jour : `MINIMUM_HOURLY_WAGE` (SMIC, à chaque
-  revalorisation) dans `salary.py`.
+  des drapeaux de salaire, des statuts d'entreprise (`companyStatuses`) et du
+  nombre d'intermédiaires (`intermediaries`) : une hausse de `unparsed`
+  signale un nouveau format de libellé chez France Travail.
+- Table à tenir à jour : `MINIMUM_HOURLY_WAGES` et
+  `MINIMUM_HOURLY_WAGES_MAYOTTE` (`minimum_wage.py`), une ligne datée à chaque
+  revalorisation du SMIC.
+
+### Normalisation v3 : rupture des photographies
+
+Le passage à la version 3 recalcule tout `offers` la nuit du déploiement.
+Les lignes de `market_stats_daily` écrites **avant** restent calculées avec
+les règles v2 : la série des salaires (`salary`) présente une marche ce
+jour-là, qui ne traduit aucun mouvement du marché. Ordres de grandeur
+(base de production, décembre 2026) : environ 3 500 alternants sortent du
+calcul, 1 750 fourchettes trop larges aussi (dont des milieux à 162 000 €/an),
+environ 2 570 offres à période corrigée et une partie des 3 391 commentaires
+`unparsed` y entrent. Les effectifs (`openOffers`, `newOffers`,
+`closedOffers`, `age`, `lifetime`) ne dépendent pas de la normalisation des
+salaires et ne bougent pas.
+
+**Proposition, non implémentée : recalculer l'historique depuis `offers`.**
+Les offres fermées y sont conservées avec `firstSeenAt`, `lastSeenAt`,
+`closedAt` et, après la nuit v3, un `normalized` v3. Pour chaque jour passé
+`D` de `market_stats_daily`, l'état du stock se reconstitue :
+offre ouverte en `D` ⇔ `firstSeenAt ≤ asOf(D)` et (`closedAt` absent ou
+`> asOf(D)`). Un script `python -m src.aggregate.rebuild_market_stats
+--from AAAA-MM-JJ` réutiliserait `offer_facts` / `compute_rows` avec cet
+état et la fenêtre de chaque jour, puis remplacerait les lignes du jour
+(même `row_id`). Limites : le payload est celui de la **dernière** version de
+l'offre (une offre actualisée entre-temps est recalculée avec son salaire le
+plus récent), et `lastSeenAt` d'une offre encore ouverte ne dit pas si elle
+était visible un jour donné ; à valider sur quelques jours avant de
+remplacer toute la série. Ajouter `normalizationVersion` à chaque ligne
+permettrait aussi au backend de signaler la rupture sur les courbes.
 
 ## Référentiel ROME (`rome_referential`)
 

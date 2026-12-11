@@ -32,7 +32,7 @@ export interface OfferPayload {
   entreprise?: { nom?: string };
   lieuTravail?: { libelle?: string };
   salaire?: { libelle?: string; commentaire?: string };
-  origineOffre?: { urlOrigine?: string };
+  origineOffre?: { origine?: string; urlOrigine?: string; partenaires?: { nom?: string }[] };
 }
 
 export interface NormalizedOffer {
@@ -50,4 +50,15 @@ export interface NormalizedOffer {
    * la normalisation. Règle : pipeline/src/refine/salary_value.py.
    */
   comparableSalary?: { min: number; max: number; mid: number } | null;
+  /**
+   * Entreprise normalisée (version 3) ; absente avant. `via` : premier
+   * partenaire qui a transmis l'offre. Règle : pipeline/src/refine/company.py.
+   */
+  company?: {
+    name?: string | null;
+    key?: string | null;
+    status?: 'named' | 'anonymous' | 'partner_unnamed';
+    via?: string | null;
+    intermediary?: boolean;
+  };
 }

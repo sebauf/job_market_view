@@ -35,8 +35,16 @@ export class OfferSummaryResponse {
   @ApiProperty()
   title!: string;
 
-  @ApiProperty({ type: String, nullable: true })
+  @ApiProperty({ type: String, nullable: true, description: 'Nom publié ; `null` si l’offre ne le donne pas' })
   company!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'DIRECTEMPLOI',
+    description: 'Sans nom d’entreprise : partenaire qui a transmis l’offre, sinon `null`',
+  })
+  companyVia!: string | null;
 
   @ApiProperty({ type: String, nullable: true, example: '69 - Lyon 3e Arrondissement' })
   place!: string | null;

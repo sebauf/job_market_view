@@ -8,6 +8,7 @@ import {
   formatKiloEuros,
   formatMonth,
   formatSalaryRange,
+  formatCompany,
   formatShare,
 } from './format';
 
@@ -46,5 +47,15 @@ describe('mise en forme', () => {
     [25000, 30000, '25 000 – 30 000 €'],
   ])('formate la fourchette %p – %p', (min, max, expected) => {
     expect(plain(formatSalaryRange(min, max))).toBe(expected);
+  });
+
+  it.each([
+    ['Tri Nord', 'DIRECTEMPLOI', 'Tri Nord'],
+    [null, 'DIRECTEMPLOI', 'Entreprise non communiquée (offre DirectEmploi)'],
+    [null, 'INDEED', 'Entreprise non communiquée (offre Indeed)'],
+    [null, 'STAFFSANTE', 'Entreprise non communiquée (offre STAFFSANTE)'],
+    [null, null, 'Entreprise non communiquée'],
+  ])('nomme l’entreprise %p (partenaire %p)', (company, via, expected) => {
+    expect(formatCompany(company, via)).toBe(expected);
   });
 });

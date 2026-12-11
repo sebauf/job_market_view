@@ -51,6 +51,47 @@ def test_offre_reduite_a_son_identifiant_ne_leve_pas():
     assert normalized["salary"]["status"] == "absent"
 
 
+def test_alternance_exclue_du_salaire_comparable_et_ecole_intermediaire():
+    payload = {
+        "dateCreation": "2026-11-02T08:00:00.000Z",
+        "typeContrat": "CDD",
+        "alternance": True,
+        "codeNAF": "85.59A",
+        "salaire": {"libelle": "Mensuel de 1100.0 Euros"},
+        "dureeTravailLibelle": "35H/semaine",
+        "dureeTravailLibelleConverti": "Temps plein",
+    }
+    normalized = normalize_offer(payload)
+    assert normalized["salary"]["flags"] == ["work_study"]
+    assert normalized["comparableSalary"] is None
+    assert normalized["company"]["intermediary"] is True
+
+
+@pytest.mark.parametrize(("date_creation", "flags"), [("2026-11-02T08:00:00.000Z", []), ("2026-12-05T08:00:00.000Z", ["below_minimum_wage"])])
+def test_smic_de_la_date_de_creation(date_creation, flags):
+    """11,70 € : au-dessus de 95 % du SMIC de juin 2026 (12,31 €), en dessous de celui de décembre (12,51 €)."""
+    payload = {
+        "dateCreation": date_creation,
+        "salaire": {"libelle": "Horaire de 11.70 Euros"},
+        "dureeTravailLibelle": "35H/semaine",
+        "dureeTravailLibelleConverti": "Temps plein",
+    }
+    assert normalize_offer(payload)["salary"]["flags"] == flags
+
+
+def test_smic_de_mayotte_selon_le_lieu():
+    payload = {
+        "dateCreation": "2026-12-05T08:00:00.000Z",
+        "lieuTravail": {"libelle": "976 - Mamoudzou", "commune": "97611"},
+        "salaire": {"libelle": "Horaire de 9.71 Euros"},
+        "dureeTravailLibelle": "35H/semaine",
+        "dureeTravailLibelleConverti": "Temps plein",
+    }
+    normalized = normalize_offer(payload)
+    assert normalized["location"]["departementCode"] == "976"
+    assert normalized["salary"]["flags"] == []
+
+
 class TestPassage:
     def test_normalise_toutes_les_offres_et_journalise(self, db, now, offers):
         save_offers(db, offers, "scan-1", now)
@@ -63,6 +104,8 @@ class TestPassage:
         assert stored["salary"]["monthsPerYear"] == 13.0
         run = db.ingestion_runs.find_one({"kind": "normalize"})
         assert run["processed"] == 5 and "finishedAt" in run
+        assert sum(run["companyStatuses"].values()) == 5
+        assert stored["company"]["status"] in {"named", "anonymous", "partner_unnamed"}
 
     def test_second_passage_ne_refait_rien(self, db, now, offers):
         save_offers(db, offers, "scan-1", now)

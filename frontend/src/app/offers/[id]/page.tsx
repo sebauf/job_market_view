@@ -2,14 +2,19 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { SourceNote } from '@/components/SourceNote';
 import { getOffer } from '@/lib/api';
-import { formatDate, formatSalaryRange } from '@/lib/format';
+import { formatCompany, formatDate, formatSalaryRange } from '@/lib/format';
 
 /** Libellés des anomalies de salaire repérées par le pipeline (cf. pipeline/src/refine/salary.py). */
 const SALARY_FLAG_LABELS: Record<string, string> = {
   assumed_full_time: 'temps plein supposé, la durée du travail n’étant pas précisée',
+  assumed_period: 'montant sans période, lu comme mensuel',
   below_minimum_wage: 'inférieur au SMIC temps plein : sans doute un temps partiel',
   implausibly_high: 'montant invraisemblable, probablement une erreur de saisie',
   min_above_max: 'fourchette incohérente (minimum au-dessus du maximum)',
+  period_corrected: 'période corrigée d’après le montant (ex. « mensuel » de 12 € lu comme horaire)',
+  range_too_wide: 'fourchette trop large (maximum plus de 3 fois le minimum), écartée des statistiques',
+  short_hours: 'moins de 10 h par semaine',
+  work_study: 'alternance, payée en pourcentage du SMIC : écartée des statistiques',
 };
 
 /** Détail d'une offre, ouverte ou fermée. */
@@ -39,7 +44,7 @@ export default async function OfferPage({ params }: { params: Promise<{ id: stri
         )}
         <h1 className="text-xl font-bold leading-snug">{offer.title}</h1>
         <p className="text-sm text-muted">
-          {offer.company ?? 'Entreprise non précisée'}
+          {formatCompany(offer.company, offer.companyVia)}
           {offer.publishedAt !== null ? ` · publiée le ${formatDate(offer.publishedAt)}` : ''}
         </p>
         {offer.romeCode !== null && (

@@ -37,9 +37,9 @@ Paramètre inconnu ou mal formé → 400 avec un `code` stable (`INVALID_ROME_CO
 
 - **Salaire** : brut annuel équivalent temps plein (35 h) retenu par le
   pipeline, milieu de la fourchette (`normalized.comparableSalary.mid`). Sont
-  écartées les offres sans salaire lu, hors euros, en net, ou marquées
-  `min_above_max`, `below_minimum_wage`, `implausibly_high` — règle tenue par
-  le seul pipeline (`pipeline/src/refine/salary_value.py`), le backend ne lit
+  écartées les offres sans salaire lu, hors euros, en net, en alternance, ou
+  marquées `min_above_max`, `below_minimum_wage`, `implausibly_high`,
+  `range_too_wide` — règle tenue par le seul pipeline (`pipeline/src/refine/salary_value.py`), le backend ne lit
   que le champ plat. Une médiane n'est publiée qu'à partir de **30 offres**
   (`MIN_SALARY_SAMPLE`) et toujours avec son effectif — seul propriétaire :
   `modules/market/domain/salary-policy.ts`.

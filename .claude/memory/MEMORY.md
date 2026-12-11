@@ -16,6 +16,10 @@ ses adresses ou une personne. Aucune session consolidée pour l'instant
   vraie base après tout changement de pipeline d'agrégation.
 - L'API ne garde aucun historique : une offre pourvue disparaît. Les tendances
   n'existent que si le dépôt photographie le stock lui-même, chaque jour.
+- `npm run gen:api` sans MongoDB : le backend refuse de démarrer sans base ;
+  on peut produire `/openapi.json` en compilant `AppModule` avec
+  `@nestjs/testing` et `MONGO_CLIENT` remplacé par un `MongoClient` non
+  connecté, puis servir le fichier et pointer `BACKEND_URL` dessus.
 
 ## Décisions et pourquoi
 
@@ -57,6 +61,24 @@ ses adresses ou une personne. Aucune session consolidée pour l'instant
   (normalisation v2), seul propriétaire de la règle d'exclusion : le backend
   ne lit plus `flags` (tableau → index multiclé, jamais couvrant). Plus de
   duplication pipeline/backend de cette règle.
+- **Normalisation v3 : salaires et entreprise** (2026-12-11), décidée sur une
+  analyse en lecture seule de la base de production (479 461 offres). Période
+  corrigée seulement quand min **et** max tombent dans une plage sans
+  ambiguïté (9–100 € horaire, 1 000–10 000 € mensuel, ≥ 15 000 € annuel ;
+  rien entre deux plages), drapeau `period_corrected`, valeur saisie gardée
+  (`declaredPeriod`), libellé structuré seulement (dans un commentaire,
+  « prime annuelle de 1 500 € » deviendrait un salaire), jamais hors euros
+  (les francs CFP tomberaient dans les plages). Toute l'alternance exclue (`work_study`) : n'exclure que les
+  alternants sous le SMIC biaisait la médiane vers le haut. Fourchette > 3×
+  exclue. Montant seul sans période d'un commentaire (1 000–10 000 €) lu
+  comme mensuel (`assumed_period`) ; pas de conversion net → brut, le net
+  reste exclu. SMIC en table datée selon `dateCreation` (un recalcul du stock
+  ne doit pas juger une offre de juin au barème de décembre). Entreprise :
+  rien deviné quand le nom manque (`status` + partenaire `via`), clé pliée
+  sans table d'alias, `intermediary` par NAF 78 (ou 85 + alternance), limites
+  écrites dans `company.py`. Les photographies `market_stats_daily` d'avant
+  restent en v2 : marche dans la série des salaires, recalcul de l'historique
+  proposé mais non implémenté (`pipeline/README.md`).
 - Les index du backend sont créés sans bloquer le démarrage (différence
   voulue avec item_scrapper) : l'index texte sur tout le stock dépasserait le
   délai de la sonde de vivacité.
