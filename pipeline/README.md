@@ -310,6 +310,38 @@ Une offre sans code ROME ou sans département précis compte dans la case
 - Pas de reconstitution des jours antérieurs : la première photographie est
   celle de la première nuit où la tâche tourne.
 
+## Profil des offres par métier (`job_profiles_daily`)
+
+`python -m src.aggregate.job_profiles`, tâche `job_profiles` du DAG, après
+`market_stats` (`all_done`). Chaque nuit, sur les offres **ouvertes** du
+dernier balayage, une ligne par métier ROME (et `romeCode = "*"` pour la
+France entière) compte ce que les offres demandent :
+
+| Genre | Champ de l'API | Clé de regroupement |
+|---|---|---|
+| `skills` | `competences[]` (`code`, `libelle`, `exigence`) | code, sinon libellé plié |
+| `qualities` | `qualitesProfessionnelles[]` | libellé plié |
+| `licences` | `permis[]` | libellé plié |
+| `languages` | `langues[]` | libellé plié |
+| `schedules` | lignes de `dureeTravailLibelle` après la durée (« Travail en journée ») | libellé plié |
+| `experience` | `experienceExige` (`D`, `S`, `E`) | débutant / souhaitée / exigée |
+
+Règles (`src/refine/requirements.py`, fonctions pures) : un élément cité deux
+fois par une offre compte une fois ; `required` compte les offres qui
+l'exigent (`exigence = "E"`). Seuls les plus cités sont gardés
+(`TOP_ITEMS` : 30 compétences, 15 qualités ou horaires, 10 permis ou
+langues). `offersWith` compte les offres qui renseignent au moins un élément
+du genre : le journal de la tâche le donne pour la France entière, un genre
+tombé à 0 signale un champ que l'API ne rend plus.
+
+**Conservation** : tout sur 120 jours (`DAILY_RETENTION_DAYS`, la tendance du
+backend compare à 90 jours), puis le premier jour de chaque mois ; environ
+1 500 lignes de 4 Ko par jour. Relancer le même jour remplace ses lignes.
+
+**Non vérifié** : la forme de `competences`, `qualitesProfessionnelles`,
+`permis`, `langues` et `experienceExige` suit la documentation de l'API ; leur
+taux de remplissage réel est à lire dans le journal de la première nuit.
+
 ## Déploiement (cluster d'item_scrapper)
 
 - Image `ghcr.io/<owner>/job_market_view-pipeline`, publiée par

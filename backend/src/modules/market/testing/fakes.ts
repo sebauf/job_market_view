@@ -7,6 +7,7 @@ import {
   ScanDates,
 } from '../application/ports/market.read-model';
 import { FtMarketCouple } from '../domain/ft-market';
+import { JobProfileSnapshot } from '../domain/job-profile';
 import { JobSheet } from '../domain/job-sheet';
 import { RomeOfferCount, RomeReferentialNode } from '../domain/job-tree';
 import { MarketScope } from '../domain/market-scope';
@@ -24,6 +25,29 @@ export interface FakeMarketData {
   romeCounts: RomeOfferCount[];
   jobSheets: JobSheet[];
   ftMarket: FtMarketCouple[];
+  jobProfiles: JobProfileSnapshot[];
+}
+
+/** Photographie du profil des offres de M1805, 200 offres ouvertes ; `overrides` remplace les champs de premier niveau. */
+export function jobProfile(overrides: Partial<JobProfileSnapshot> = {}): JobProfileSnapshot {
+  return {
+    romeCode: 'M1805',
+    date: '2026-12-11',
+    openOffers: 200,
+    offersWith: { skills: 150, qualities: 120, licences: 20, languages: 40, schedules: 180, experience: 200 },
+    items: {
+      skills: [
+        { key: '1', label: 'Concevoir une application web', offers: 100, required: 60 },
+        { key: '2', label: 'Rédiger des tests', offers: 50, required: 10 },
+      ],
+      qualities: [{ key: 'autonomie', label: 'Autonomie', offers: 90, required: 0 }],
+      licences: [],
+      languages: [{ key: 'anglais', label: 'Anglais', offers: 40, required: 20 }],
+      schedules: [{ key: 'travail en journee', label: 'Travail en journée', offers: 170, required: 0 }],
+      experience: [{ key: 'beginner', label: 'Débutant accepté', offers: 80, required: 0 }],
+    },
+    ...overrides,
+  };
 }
 
 export function ftMarketCouple(overrides: Partial<FtMarketCouple> = {}): FtMarketCouple {
@@ -100,6 +124,7 @@ export function defaultMarketData(): FakeMarketData {
       { romeCode: 'D1102', romeLabel: 'Boulanger', openOffers: 20 },
     ],
     jobSheets: [m1805Sheet()],
+    jobProfiles: [jobProfile()],
     ftMarket: [
       ftMarketCouple(),
       ftMarketCouple({ departementCode: '69', departementName: 'Rhône', offersAll: 20, offersFt: 10, jobseekersAbc: 200, jobseekersA: 150 }),
@@ -164,6 +189,18 @@ export class FakeMarketReadModel extends MarketReadModel {
 
   async ftMarketCouples(romeCode: string): Promise<FtMarketCouple[]> {
     return this.data.ftMarket.filter((couple) => couple.romeCode === romeCode);
+  }
+
+  async latestJobProfile(romeCode: string): Promise<JobProfileSnapshot | null> {
+    return this.profilesOf(romeCode).at(-1) ?? null;
+  }
+
+  async jobProfileOnOrBefore(romeCode: string, day: string): Promise<JobProfileSnapshot | null> {
+    return this.profilesOf(romeCode).filter((profile) => profile.date <= day).at(-1) ?? null;
+  }
+
+  private profilesOf(romeCode: string): JobProfileSnapshot[] {
+    return this.data.jobProfiles.filter((profile) => profile.romeCode === romeCode).sort((a, b) => a.date.localeCompare(b.date));
   }
 
   async jobSheet(romeCode: string): Promise<JobSheet | null> {

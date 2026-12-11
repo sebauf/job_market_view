@@ -228,6 +228,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/market/job-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ce que demandent les offres ouvertes d’un métier : compétences, qualités, permis, langues, expérience, horaires ; tendance sur 90 jours */
+        get: operations["MarketController_getJobProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/market/daily/snapshot": {
         parameters: {
             query?: never;
@@ -710,6 +727,82 @@ export interface components {
             total: components["schemas"]["JobseekersFiguresResponse"] | null;
             departements: components["schemas"]["JobseekersDepartementResponse"][];
         };
+        ProfileItemResponse: {
+            /** @example Concevoir une application web */
+            label: string;
+            /**
+             * @description Part des offres ouvertes qui citent l’élément (0 à 1)
+             * @example 0.5
+             */
+            share: number;
+            /**
+             * @description Part des offres ouvertes qui l’exigent (0 à 1)
+             * @example 0.3
+             */
+            requiredShare: number;
+            /**
+             * @description Évolution de la part en points depuis previousDate
+             * @example 4.5
+             */
+            trendPoints: number | null;
+            /** @description Compétence principale de la fiche ROME (même libellé) ; null hors compétences ou sans fiche détaillée */
+            inReferential: boolean | null;
+        };
+        ProfileKindResponse: {
+            /** @enum {string} */
+            kind: "skills" | "qualities" | "licences" | "languages" | "schedules" | "experience";
+            /** @example Compétences */
+            label: string;
+            /**
+             * @description Part des offres ouvertes qui renseignent ce genre
+             * @example 0.75
+             */
+            filledShare: number;
+            /** @description Les plus cités, au plus 10 */
+            items: components["schemas"]["ProfileItemResponse"][];
+        };
+        RisingItemResponse: {
+            /** @enum {string} */
+            kind: "skills" | "qualities" | "licences" | "languages" | "schedules" | "experience";
+            /** @example Compétences */
+            kindLabel: string;
+            /** @example Rédiger des tests */
+            label: string;
+            /** @example 0.25 */
+            share: number;
+            /**
+             * @description Hausse de la part, en points
+             * @example 5
+             */
+            trendPoints: number;
+        };
+        JobProfileResponse: {
+            /** @example M1805 */
+            romeCode: string;
+            /**
+             * @description Jour de la photographie
+             * @example 2026-12-11
+             */
+            date: string | null;
+            /**
+             * @description Photographie de comparaison des tendances
+             * @example 2026-09-12
+             */
+            previousDate: string | null;
+            /** @example 200 */
+            openOffers: number;
+            /**
+             * @description Offres ouvertes sous lesquelles aucune part n’est publiée
+             * @example 30
+             */
+            minSample: number;
+            belowSample: boolean;
+            kinds: components["schemas"]["ProfileKindResponse"][];
+            /** @description Éléments en hausse d’au moins 3 points, 5 au plus */
+            rising: components["schemas"]["RisingItemResponse"][];
+            /** @description Compétences principales de la fiche ROME absentes des plus citées par les offres */
+            referentialNotCited: string[];
+        };
         AgeDistributionResponse: {
             /**
              * @description Effectif de la distribution
@@ -1189,6 +1282,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobseekersBreakdownResponse"];
+                };
+            };
+        };
+    };
+    MarketController_getJobProfile: {
+        parameters: {
+            query: {
+                /** @description Code métier ROME */
+                rome: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobProfileResponse"];
                 };
             };
         };

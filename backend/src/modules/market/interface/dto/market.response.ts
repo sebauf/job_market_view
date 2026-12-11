@@ -308,3 +308,84 @@ export class JobseekersBreakdownResponse {
   @ApiProperty({ type: [JobseekersDepartementResponse] })
   departements!: JobseekersDepartementResponse[];
 }
+
+export class ProfileItemResponse {
+  @ApiProperty({ example: 'Concevoir une application web' })
+  label!: string;
+
+  @ApiProperty({ description: 'Part des offres ouvertes qui citent l’élément (0 à 1)', example: 0.5 })
+  share!: number;
+
+  @ApiProperty({ description: 'Part des offres ouvertes qui l’exigent (0 à 1)', example: 0.3 })
+  requiredShare!: number;
+
+  @ApiProperty({ type: Number, nullable: true, description: 'Évolution de la part en points depuis previousDate', example: 4.5 })
+  trendPoints!: number | null;
+
+  @ApiProperty({
+    type: Boolean,
+    nullable: true,
+    description: 'Compétence principale de la fiche ROME (même libellé) ; null hors compétences ou sans fiche détaillée',
+  })
+  inReferential!: boolean | null;
+}
+
+export class ProfileKindResponse {
+  @ApiProperty({ enum: ['skills', 'qualities', 'licences', 'languages', 'schedules', 'experience'] })
+  kind!: 'skills' | 'qualities' | 'licences' | 'languages' | 'schedules' | 'experience';
+
+  @ApiProperty({ example: 'Compétences' })
+  label!: string;
+
+  @ApiProperty({ description: 'Part des offres ouvertes qui renseignent ce genre', example: 0.75 })
+  filledShare!: number;
+
+  @ApiProperty({ type: [ProfileItemResponse], description: 'Les plus cités, au plus 10' })
+  items!: ProfileItemResponse[];
+}
+
+export class RisingItemResponse {
+  @ApiProperty({ enum: ['skills', 'qualities', 'licences', 'languages', 'schedules', 'experience'] })
+  kind!: 'skills' | 'qualities' | 'licences' | 'languages' | 'schedules' | 'experience';
+
+  @ApiProperty({ example: 'Compétences' })
+  kindLabel!: string;
+
+  @ApiProperty({ example: 'Rédiger des tests' })
+  label!: string;
+
+  @ApiProperty({ example: 0.25 })
+  share!: number;
+
+  @ApiProperty({ description: 'Hausse de la part, en points', example: 5 })
+  trendPoints!: number;
+}
+
+export class JobProfileResponse {
+  @ApiProperty({ example: 'M1805' })
+  romeCode!: string;
+
+  @ApiProperty({ type: String, nullable: true, example: '2026-12-11', description: 'Jour de la photographie' })
+  date!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: '2026-09-12', description: 'Photographie de comparaison des tendances' })
+  previousDate!: string | null;
+
+  @ApiProperty({ example: 200 })
+  openOffers!: number;
+
+  @ApiProperty({ example: 30, description: 'Offres ouvertes sous lesquelles aucune part n’est publiée' })
+  minSample!: number;
+
+  @ApiProperty()
+  belowSample!: boolean;
+
+  @ApiProperty({ type: [ProfileKindResponse] })
+  kinds!: ProfileKindResponse[];
+
+  @ApiProperty({ type: [RisingItemResponse], description: 'Éléments en hausse d’au moins 3 points, 5 au plus' })
+  rising!: RisingItemResponse[];
+
+  @ApiProperty({ type: [String], description: 'Compétences principales de la fiche ROME absentes des plus citées par les offres' })
+  referentialNotCited!: string[];
+}

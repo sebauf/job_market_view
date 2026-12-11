@@ -44,7 +44,7 @@ def test_le_dag_quotidien_est_declare(dag_bag):
 
 def test_normalisation_statistiques_et_purge_suivent_le_balayage(dag_bag):
     dag = dag_bag.dags.get(DAG_ID)
-    assert set(dag.task_ids) == {"full_scan", "normalize", "market_stats", "purge_raw", "rome_referential", "rome_job_sheets", "ft_market_stats"}
+    assert set(dag.task_ids) == {"full_scan", "normalize", "market_stats", "purge_raw", "rome_referential", "rome_job_sheets", "ft_market_stats", "job_profiles"}
     assert dag.get_task("full_scan").downstream_task_ids == {"normalize", "purge_raw"}
     assert dag.get_task("normalize").downstream_task_ids == {"market_stats"}
 
@@ -140,3 +140,10 @@ def test_le_marche_du_travail_suit_les_statistiques_du_jour(dag_bag):
     ft_market_stats = dag_bag.dags.get(DAG_ID).get_task("ft_market_stats")
     assert ft_market_stats.upstream_task_ids == {"market_stats"}
     assert ft_market_stats.trigger_rule == "all_done"
+
+
+def test_le_profil_des_offres_suit_les_statistiques_meme_en_cas_d_echec(dag_bag):
+    """Une photographie manquée ne se rattrape pas ; une lecture du stock à la fois."""
+    job_profiles = dag_bag.dags.get(DAG_ID).get_task("job_profiles")
+    assert job_profiles.upstream_task_ids == {"market_stats"}
+    assert job_profiles.trigger_rule == "all_done"

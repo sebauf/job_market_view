@@ -1,5 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { GetJobProfileQuery } from '../application/queries/get-job-profile.query';
 import { GetJobSheetQuery } from '../application/queries/get-job-sheet.query';
 import { GetJobTreeQuery } from '../application/queries/get-job-tree.query';
 import { GetJobseekersQuery } from '../application/queries/get-jobseekers.query';
@@ -10,6 +11,7 @@ import { GetSalaryTrendQuery } from '../application/queries/get-salary-trend.que
 import { GetTopJobsQuery } from '../application/queries/get-top-jobs.query';
 import { JobSheetQueryDto, MarketScopeQueryDto, RegionsQueryDto, TopJobsQueryDto } from './dto/market.query';
 import {
+  JobProfileResponse,
   JobSheetResultResponse,
   JobseekersBreakdownResponse,
   JobTreeResponse,
@@ -33,6 +35,7 @@ export class MarketController {
     private readonly jobTree: GetJobTreeQuery,
     private readonly jobSheet: GetJobSheetQuery,
     private readonly jobseekers: GetJobseekersQuery,
+    private readonly jobProfile: GetJobProfileQuery,
   ) {}
 
   @Get('overview')
@@ -93,5 +96,15 @@ export class MarketController {
   @ApiResponse({ status: 200, type: JobseekersBreakdownResponse })
   getJobseekers(@Query() query: JobSheetQueryDto): Promise<JobseekersBreakdownResponse> {
     return this.jobseekers.execute(query);
+  }
+
+  @Get('job-profile')
+  @ApiOperation({
+    summary:
+      'Ce que demandent les offres ouvertes d’un métier : compétences, qualités, permis, langues, expérience, horaires ; tendance sur 90 jours',
+  })
+  @ApiResponse({ status: 200, type: JobProfileResponse })
+  getJobProfile(@Query() query: JobSheetQueryDto): Promise<JobProfileResponse> {
+    return this.jobProfile.execute(query);
   }
 }

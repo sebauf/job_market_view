@@ -2,6 +2,7 @@ import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { CLOCK } from 'src/shared/infrastructure/clock/clock';
 import { authAs, closeApp, createTestApp, jsonOf } from 'src/testing/http';
 import { MarketReadModel } from '../application/ports/market.read-model';
+import { GetJobProfileQuery } from '../application/queries/get-job-profile.query';
 import { GetJobSheetQuery } from '../application/queries/get-job-sheet.query';
 import { GetJobTreeQuery } from '../application/queries/get-job-tree.query';
 import { GetJobseekersQuery } from '../application/queries/get-jobseekers.query';
@@ -28,6 +29,7 @@ describe('Market — API', () => {
         GetJobTreeQuery,
         GetJobSheetQuery,
         GetJobseekersQuery,
+        GetJobProfileQuery,
         { provide: CLOCK, useValue: () => new Date('2026-12-09T12:00:00Z') },
         { provide: MarketReadModel, useValue: new FakeMarketReadModel() },
       ],
@@ -36,7 +38,7 @@ describe('Market — API', () => {
 
   afterEach(() => closeApp(app));
 
-  it.each(['overview', 'jobs', 'salary-trend', 'regions', 'filters', 'job-tree', 'job-sheet?rome=M1805', 'jobseekers?rome=M1805'])('exige un jeton sur /market/%s', async (path) => {
+  it.each(['overview', 'jobs', 'salary-trend', 'regions', 'filters', 'job-tree', 'job-sheet?rome=M1805', 'jobseekers?rome=M1805', 'job-profile?rome=M1805'])('exige un jeton sur /market/%s', async (path) => {
     expect((await app.inject({ method: 'GET', url: `/api/v1/market/${path}` })).statusCode).toBe(401);
   });
 
@@ -111,5 +113,14 @@ describe('Market — API', () => {
 
     expect(response.statusCode).toBe(200);
     expect(jsonOf<{ period: string; departements: unknown[] }>(response)).toMatchObject({ period: '2026T2' });
+  });
+
+  it('renvoie le profil des offres d’un métier', async () => {
+    const response = await app.inject({ method: 'GET', url: '/api/v1/market/job-profile?rome=m1805', headers: authAs() });
+
+    expect(response.statusCode).toBe(200);
+    const body = jsonOf<{ romeCode: string; date: string; kinds: { kind: string; items: { label: string }[] }[] }>(response);
+    expect(body).toMatchObject({ romeCode: 'M1805', date: '2026-12-11' });
+    expect(body.kinds[0]).toMatchObject({ kind: 'skills', items: [{ label: 'Concevoir une application web' }, { label: 'Rédiger des tests' }] });
   });
 });

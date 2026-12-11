@@ -1,4 +1,5 @@
 import { FtMarketCouple } from '../../domain/ft-market';
+import { JobProfileSnapshot } from '../../domain/job-profile';
 import { JobSheet } from '../../domain/job-sheet';
 import { RomeOfferCount, RomeReferentialNode } from '../../domain/job-tree';
 import { MarketScope } from '../../domain/market-scope';
@@ -70,4 +71,8 @@ export abstract class MarketReadModel {
   abstract jobSheet(romeCode: string): Promise<JobSheet | null>;
   /** Offres et demandeurs France Travail d'un métier, un élément par département collecté. */
   abstract ftMarketCouples(romeCode: string): Promise<FtMarketCouple[]>;
+  /** Dernière photographie du profil des offres d'un métier (`job_profiles_daily`) ; `null` si aucune. */
+  abstract latestJobProfile(romeCode: string): Promise<JobProfileSnapshot | null>;
+  /** Photographie la plus récente datée au plus du jour `day` (`AAAA-MM-JJ`) ; `null` si aucune. */
+  abstract jobProfileOnOrBefore(romeCode: string, day: string): Promise<JobProfileSnapshot | null>;
 }

@@ -4,6 +4,7 @@ import { ContractBars } from '@/components/ContractBars';
 import { DailyFiguresGrid } from '@/components/DailyFigures';
 import { DailyTrendChart } from '@/components/DailyTrendChart';
 import { DepartementList } from '@/components/DepartementList';
+import { JobProfileSection } from '@/components/JobProfileSection';
 import { JobSheetSection } from '@/components/JobSheetSection';
 import { JobseekersSection } from '@/components/JobseekersSection';
 import { RegionList } from '@/components/RegionList';
@@ -16,6 +17,7 @@ import {
   getDailyHistory,
   getDailySnapshot,
   getDepartements,
+  getJobProfile,
   getJobSheet,
   getJobseekers,
   getOverview,
@@ -27,6 +29,7 @@ import { parseRome } from '@/lib/search-params';
 
 /**
  * Fiche d'un métier ROME : volume, salaire, ce qu'est le métier (ROME 4.0),
+ * ce que demandent ses offres,
  * contrats, régions, photographie du jour et évolution, offres et demandeurs
  * selon France Travail, puis détail par département.
  */
@@ -34,7 +37,7 @@ export default async function JobPage({ params }: { params: Promise<{ rome: stri
   const rome = parseRome((await params).rome);
   if (rome === null) notFound();
 
-  const [overview, trend, regions, daily, history, departements, jobSheet, jobseekers] = await Promise.all([
+  const [overview, trend, regions, daily, history, departements, jobSheet, jobseekers, profile] = await Promise.all([
     getOverview({ rome }),
     getSalaryTrend({ rome }),
     getRegions({ rome }),
@@ -43,6 +46,7 @@ export default async function JobPage({ params }: { params: Promise<{ rome: stri
     getDepartements({ rome }),
     getJobSheet(rome),
     getJobseekers(rome),
+    getJobProfile(rome),
   ]);
   const days = overview.recentWindowDays;
 
@@ -68,6 +72,13 @@ export default async function JobPage({ params }: { params: Promise<{ rome: stri
           <JobSheetSection sheet={jobSheet.sheet} />
         </Section>
       )}
+
+      <Section
+        title="Ce que demandent les offres"
+        subtitle="Compétences, qualités, permis, langues, expérience et horaires cités par les offres ouvertes"
+      >
+        <JobProfileSection profile={profile} />
+      </Section>
 
       <Section title="Évolution du salaire médian" subtitle="Brut annuel équivalent temps plein, par mois de publication">
         <SalaryTrendChart points={trend.points} />

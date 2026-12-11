@@ -51,6 +51,7 @@ cp .env.example .env                       # MONGODB_URI, FT_CLIENT_ID, FT_CLIEN
 python -m src.collect.full_scan            # balayage complet, code 1 si incomplet
 python -m src.refine.normalize             # normalisation lieu / contrat / salaire (incrémentale)
 python -m src.aggregate.market_stats       # photographie du jour par métier et département (market_stats_daily)
+python -m src.aggregate.job_profiles       # ce que demandent les offres par métier (job_profiles_daily)
 python -m src.maintenance.purge_raw        # purge offers_raw > 14 jours (supprime des données)
 python -m src.collect.rome_referential     # référentiel ROME (API ROME 4.0 Métiers) -> rome_referential
 python -m src.collect.rome_job_sheets      # fiches métiers ROME (même API) -> rome_job_sheets, détail par lots de 300
