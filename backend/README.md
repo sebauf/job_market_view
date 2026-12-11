@@ -28,6 +28,7 @@ npm test                           # Jest — domaine, queries, API HTTP, sans b
 | `GET /market/daily/history?rome&departement&days` | évolution jour par jour d'un périmètre (90 jours par défaut, 400 au plus) |
 | `GET /market/filters` | régions, contrats et paliers de salaire proposés dans les filtres, date des données |
 | `GET /market/job-tree` | arbre grands domaines > domaines > métiers des offres ouvertes, avec effectifs (filtre par métier) |
+| `GET /market/jobseekers?rome=` | offres du trimestre, demandeurs A, B, C et demandeurs par offre, par département, au dernier trimestre publié par France Travail (ratio masqué sous 30 offres) |
 | `GET /market/job-sheet?rome=` | fiche ROME 4.0 du métier : définition, accès, compétences, contextes de travail ; `sheet: null` si le référentiel ne l'a pas |
 | `GET /health/live`, `/health/ready` | sondes Kubernetes (publiques) |
 

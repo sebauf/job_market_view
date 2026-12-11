@@ -44,7 +44,7 @@ def test_le_dag_quotidien_est_declare(dag_bag):
 
 def test_normalisation_statistiques_et_purge_suivent_le_balayage(dag_bag):
     dag = dag_bag.dags.get(DAG_ID)
-    assert set(dag.task_ids) == {"full_scan", "normalize", "market_stats", "purge_raw", "rome_referential", "rome_job_sheets"}
+    assert set(dag.task_ids) == {"full_scan", "normalize", "market_stats", "purge_raw", "rome_referential", "rome_job_sheets", "ft_market_stats"}
     assert dag.get_task("full_scan").downstream_task_ids == {"normalize", "purge_raw"}
     assert dag.get_task("normalize").downstream_task_ids == {"market_stats"}
 
@@ -133,3 +133,10 @@ def test_les_fiches_metiers_suivent_le_referentiel_sans_bloquer_le_balayage(dag_
     rome_job_sheets = dag_bag.dags.get(DAG_ID).get_task("rome_job_sheets")
     assert rome_job_sheets.upstream_task_ids == {"rome_referential"}
     assert rome_job_sheets.downstream_task_ids == set()
+
+
+def test_le_marche_du_travail_suit_les_statistiques_du_jour(dag_bag):
+    """Les couples métier × département à relire viennent de `market_stats_daily`."""
+    ft_market_stats = dag_bag.dags.get(DAG_ID).get_task("ft_market_stats")
+    assert ft_market_stats.upstream_task_ids == {"market_stats"}
+    assert ft_market_stats.trigger_rule == "all_done"

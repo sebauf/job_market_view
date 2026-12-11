@@ -54,6 +54,7 @@ python -m src.aggregate.market_stats       # photographie du jour par métier et
 python -m src.maintenance.purge_raw        # purge offers_raw > 14 jours (supprime des données)
 python -m src.collect.rome_referential     # référentiel ROME (API ROME 4.0 Métiers) -> rome_referential
 python -m src.collect.rome_job_sheets      # fiches métiers ROME (même API) -> rome_job_sheets, détail par lots de 300
+python -m src.collect.ft_market_stats      # offres et demandeurs France Travail par métier × département -> ft_market_quarterly
 python -m pytest                           # tests — ni réseau ni MongoDB
 ```
 
@@ -142,13 +143,14 @@ python -m pytest                           # Python 3.12 : Airflow 2.10 refuse 3
 
 - Jeton : POST `https://entreprise.francetravail.fr/connexion/oauth2/access_token?realm=/partenaire`,
   scopes `api_offresdemploiv2 o2dsoffre` (+ `api_rome-metiersv1 nomenclatureRome`
-  pour le référentiel ROME).
+  pour le référentiel ROME, `api_stats-offres-demandes-emploiv1 offresetdemandesemploi`
+  pour Marché du travail). Un jeton n'ouvre que l'URL de base de son API.
 - Recherche : GET `https://api.francetravail.io/partenaire/offresdemploi/v2/offres/search`,
   `range=a-b` : 150 offres par page, index de début ≤ 1 000, de fin ≤ 1 149,
   donc **1 150 résultats au plus par requête** ; le total réel est dans
   l'en-tête `Content-Range`. Découpage : département → grand domaine ROME →
   code ROME → fenêtre de dates de création.
-- Débit annoncé : 10 appels/s (offres), 1 appel/s (référentiel ROME).
+- Débit annoncé : 10 appels/s (offres, Marché du travail), 1 appel/s (référentiel ROME).
 - Réutilisation : citer « France Travail » comme source, avec la date des
   données et un lien, sur chaque écran.
 

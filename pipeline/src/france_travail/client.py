@@ -1,10 +1,10 @@
-"""Client des API francetravail.io : Offres d'emploi v2 et ROME 4.0 Métiers.
+"""Client des API francetravail.io : Offres d'emploi v2, ROME 4.0 Métiers, Marché du travail.
 
 Seul module qui parle HTTP aux API : le reste du pipeline reçoit un
 `FranceTravailClient` (ou un double de test) et ne voit que des dictionnaires
 d'offres, des totaux et des listes du référentiel. Les deux API partagent le
 jeton OAuth2, les reprises et le limiteur ; seuls l'URL de base, le scope et
-le débit changent (`build_client`, `build_rome_client`).
+le débit changent (`build_client`, `build_rome_client`, `build_market_client`).
 """
 import logging
 import time
@@ -14,7 +14,7 @@ from dataclasses import dataclass
 import requests
 
 from src.config import FranceTravailCredentials
-from src.france_travail.auth import ROME_SCOPE, TokenProvider
+from src.france_travail.auth import MARKET_SCOPE, ROME_SCOPE, TokenProvider
 from src.france_travail.content_range import parse_total
 from src.france_travail.errors import ApiUnavailableError
 from src.france_travail.rate_limiter import RateLimiter
@@ -25,6 +25,9 @@ API_BASE_URL = "https://api.francetravail.io/partenaire/offresdemploi/v2"
 # API « ROME 4.0 - Métiers » : arborescence grands domaines > domaines
 # professionnels > métiers (fiches ROME).
 ROME_API_BASE_URL = "https://api.francetravail.io/partenaire/rome-metiers/v1/metiers"
+# API « Marché du travail » : statistiques trimestrielles d'offres, de
+# demandeurs et d'embauches par territoire et par métier (indicateurs en POST).
+MARKET_API_BASE_URL = "https://api.francetravail.io/partenaire/stats-offres-demandes-emploi/v1"
 
 # Pagination imposée par l'API : 150 offres par appel, index de début ≤ 1 000
 # et de fin ≤ 1 149. Une recherche ne rend donc jamais plus de 1 150 offres,
@@ -93,11 +96,19 @@ class FranceTravailClient:
         response = self._get(path, params)
         return None if response.status_code == 204 else response.json()
 
+    def post_json(self, path: str, body: dict):
+        """Corps JSON d'un POST de `body` sur `path`, avec reprises ; `None` sur un 204."""
+        response = self._request(path, lambda: self._send_post(path, body))
+        return None if response.status_code == 204 else response.json()
+
     def _get(self, path: str, params: dict[str, str]) -> requests.Response:
+        return self._request(path, lambda: self._send(path, params))
+
+    def _request(self, path: str, send: Callable[[], requests.Response]) -> requests.Response:
         last_problem = "aucune réponse"
         for attempt in range(1, MAX_ATTEMPTS + 1):
             try:
-                response = self._send(path, params)
+                response = send()
             except (requests.ConnectionError, requests.Timeout) as error:
                 last_problem = type(error).__name__
                 self._sleep(float(BACKOFF_BASE_SECONDS ** attempt))
@@ -122,9 +133,17 @@ class FranceTravailClient:
         return self._session.get(
             self._base_url + path,
             params=params,
-            headers={"Authorization": f"Bearer {self._tokens.token()}", "Accept": "application/json"},
+            headers=self._headers(),
             timeout=REQUEST_TIMEOUT_SECONDS,
         )
+
+    def _send_post(self, path: str, body: dict) -> requests.Response:
+        self._rate_limiter.wait()
+        self.calls += 1
+        return self._session.post(self._base_url + path, json=body, headers=self._headers(), timeout=REQUEST_TIMEOUT_SECONDS)
+
+    def _headers(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self._tokens.token()}", "Accept": "application/json"}
 
 
 def _retry_delay_seconds(response: requests.Response, attempt: int) -> float:
@@ -153,4 +172,15 @@ def build_rome_client(credentials: FranceTravailCredentials) -> FranceTravailCli
         tokens=TokenProvider(session, credentials, scope=ROME_SCOPE),
         rate_limiter=RateLimiter(ROME_MAX_CALLS_PER_SECOND),
         base_url=ROME_API_BASE_URL,
+    )
+
+
+def build_market_client(credentials: FranceTravailCredentials) -> FranceTravailClient:
+    """Client de l'API Marché du travail : son propre jeton (autre scope), 10 appels/s annoncés comme les offres."""
+    session = requests.Session()
+    return FranceTravailClient(
+        session=session,
+        tokens=TokenProvider(session, credentials, scope=MARKET_SCOPE),
+        rate_limiter=RateLimiter(MAX_CALLS_PER_SECOND),
+        base_url=MARKET_API_BASE_URL,
     )

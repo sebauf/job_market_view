@@ -5,6 +5,7 @@ import { DailyFiguresGrid } from '@/components/DailyFigures';
 import { DailyTrendChart } from '@/components/DailyTrendChart';
 import { DepartementList } from '@/components/DepartementList';
 import { JobSheetSection } from '@/components/JobSheetSection';
+import { JobseekersSection } from '@/components/JobseekersSection';
 import { RegionList } from '@/components/RegionList';
 import { SalaryTrendChart } from '@/components/SalaryTrendChart';
 import { salaryText, sampleText } from '@/components/SalaryValue';
@@ -16,6 +17,7 @@ import {
   getDailySnapshot,
   getDepartements,
   getJobSheet,
+  getJobseekers,
   getOverview,
   getRegions,
   getSalaryTrend,
@@ -25,13 +27,14 @@ import { parseRome } from '@/lib/search-params';
 
 /**
  * Fiche d'un métier ROME : volume, salaire, ce qu'est le métier (ROME 4.0),
- * contrats, régions, puis photographie du jour par département et évolution.
+ * contrats, régions, photographie du jour et évolution, offres et demandeurs
+ * selon France Travail, puis détail par département.
  */
 export default async function JobPage({ params }: { params: Promise<{ rome: string }> }) {
   const rome = parseRome((await params).rome);
   if (rome === null) notFound();
 
-  const [overview, trend, regions, daily, history, departements, jobSheet] = await Promise.all([
+  const [overview, trend, regions, daily, history, departements, jobSheet, jobseekers] = await Promise.all([
     getOverview({ rome }),
     getSalaryTrend({ rome }),
     getRegions({ rome }),
@@ -39,6 +42,7 @@ export default async function JobPage({ params }: { params: Promise<{ rome: stri
     getDailyHistory({ rome }),
     getDepartements({ rome }),
     getJobSheet(rome),
+    getJobseekers(rome),
   ]);
   const days = overview.recentWindowDays;
 
@@ -89,6 +93,13 @@ export default async function JobPage({ params }: { params: Promise<{ rome: stri
 
       <Section title="Évolution jour par jour" subtitle={`${history.days} derniers jours de collecte`}>
         <DailyTrendChart points={history.points} />
+      </Section>
+
+      <Section
+        title="Offres et demandeurs d’emploi"
+        subtitle="Selon France Travail, au dernier trimestre publié : combien de demandeurs pour une offre, par département"
+      >
+        <JobseekersSection breakdown={jobseekers} />
       </Section>
 
       <Section title="Par département" subtitle="Offres ouvertes ; touchez un département pour ce métier sur place">

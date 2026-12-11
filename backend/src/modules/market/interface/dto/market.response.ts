@@ -263,3 +263,48 @@ export class JobSheetResultResponse {
   @ApiProperty({ type: JobSheetResponse, nullable: true, description: 'Absente tant que le référentiel n’a pas cette fiche' })
   sheet!: JobSheetResponse | null;
 }
+
+export class JobseekersFiguresResponse {
+  @ApiProperty({ description: 'Offres enregistrées dans le trimestre, toutes sources (France Travail et partenaires)', example: 2440 })
+  offersAll!: number;
+
+  @ApiProperty({ description: 'Dont offres déposées à France Travail', example: 30 })
+  offersFt!: number;
+
+  @ApiProperty({ description: 'Demandeurs d’emploi en catégories A, B, C en fin de trimestre', example: 370 })
+  jobseekersAbc!: number;
+
+  @ApiProperty({ description: 'Dont catégorie A', example: 260 })
+  jobseekersA!: number;
+
+  @ApiProperty({ type: Number, nullable: true, description: 'Demandeurs A, B, C par offre ; null sous minOffersForRatio offres', example: 0.15 })
+  jobseekersPerOffer!: number | null;
+}
+
+export class JobseekersDepartementResponse extends JobseekersFiguresResponse {
+  @ApiProperty({ example: '75' })
+  departementCode!: string;
+
+  @ApiProperty({ example: 'Paris' })
+  departementName!: string;
+}
+
+export class JobseekersBreakdownResponse {
+  @ApiProperty({ example: 'M1805' })
+  romeCode!: string;
+
+  @ApiProperty({ type: String, nullable: true, example: '2026T2', description: 'Dernier trimestre publié par France Travail' })
+  period!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: '2e trimestre 2026' })
+  periodLabel!: string | null;
+
+  @ApiProperty({ example: 30, description: 'Offres du trimestre sous lesquelles le ratio n’est pas publié' })
+  minOffersForRatio!: number;
+
+  @ApiProperty({ type: JobseekersFiguresResponse, nullable: true, description: 'Somme des départements collectés' })
+  total!: JobseekersFiguresResponse | null;
+
+  @ApiProperty({ type: [JobseekersDepartementResponse] })
+  departements!: JobseekersDepartementResponse[];
+}

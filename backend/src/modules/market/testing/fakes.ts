@@ -6,6 +6,7 @@ import {
   RegionStats,
   ScanDates,
 } from '../application/ports/market.read-model';
+import { FtMarketCouple } from '../domain/ft-market';
 import { JobSheet } from '../domain/job-sheet';
 import { RomeOfferCount, RomeReferentialNode } from '../domain/job-tree';
 import { MarketScope } from '../domain/market-scope';
@@ -22,6 +23,21 @@ export interface FakeMarketData {
   referential: RomeReferentialNode[];
   romeCounts: RomeOfferCount[];
   jobSheets: JobSheet[];
+  ftMarket: FtMarketCouple[];
+}
+
+export function ftMarketCouple(overrides: Partial<FtMarketCouple> = {}): FtMarketCouple {
+  return {
+    departementCode: '75',
+    departementName: 'Paris',
+    romeCode: 'M1805',
+    period: '2026T2',
+    offersAll: 2440,
+    offersFt: 30,
+    jobseekersAbc: 370,
+    jobseekersA: 260,
+    ...overrides,
+  };
 }
 
 export function m1805Sheet(): JobSheet {
@@ -84,6 +100,11 @@ export function defaultMarketData(): FakeMarketData {
       { romeCode: 'D1102', romeLabel: 'Boulanger', openOffers: 20 },
     ],
     jobSheets: [m1805Sheet()],
+    ftMarket: [
+      ftMarketCouple(),
+      ftMarketCouple({ departementCode: '69', departementName: 'Rhône', offersAll: 20, offersFt: 10, jobseekersAbc: 200, jobseekersA: 150 }),
+      ftMarketCouple({ departementCode: '13', departementName: 'Bouches-du-Rhône', period: '2026T1', offersAll: 500 }),
+    ],
   };
 }
 
@@ -139,6 +160,10 @@ export class FakeMarketReadModel extends MarketReadModel {
 
   async openOffersByRome(): Promise<RomeOfferCount[]> {
     return this.data.romeCounts;
+  }
+
+  async ftMarketCouples(romeCode: string): Promise<FtMarketCouple[]> {
+    return this.data.ftMarket.filter((couple) => couple.romeCode === romeCode);
   }
 
   async jobSheet(romeCode: string): Promise<JobSheet | null> {

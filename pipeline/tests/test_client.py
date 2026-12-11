@@ -40,7 +40,13 @@ class FakeSession:
             raise response
         return response
 
-    def post(self, url, params, data, timeout):
+    def post(self, url, params=None, data=None, timeout=None, json=None, headers=None):
+        if json is not None:  # appel d'API en POST (pas une demande de jeton) : rejoue la file des réponses d'API
+            self.gets.append({"url": url, "json": json, "headers": headers})
+            response = self.get_responses.pop(0)
+            if isinstance(response, Exception):
+                raise response
+            return response
         self.posts.append({"url": url, "params": params, "data": data})
         return self.post_responses.pop(0)
 
@@ -154,3 +160,27 @@ class TestApiRome:
 
         client = build_rome_client(CREDENTIALS)
         assert client._tokens._scope == ROME_SCOPE
+
+
+class TestApiMarcheDuTravail:
+    def test_post_json_envoie_le_corps_avec_le_jeton_et_reprend_sur_429(self):
+        from src.france_travail.client import MARKET_API_BASE_URL
+
+        sleeps = []
+        session = FakeSession([FakeResponse(429), FakeResponse(200, {"codeIndicateur": "OFF_1"})])
+        tokens = TokenProvider(session, CREDENTIALS, clock=lambda: 0.0)
+        limiter = RateLimiter(1000, clock=lambda: 0.0, sleep=lambda s: None)
+        client = FranceTravailClient(session, tokens, limiter, sleep=sleeps.append, base_url=MARKET_API_BASE_URL)
+        body = {"codeTerritoire": "75"}
+        assert client.post_json("/indicateur/stat-offres", body) == {"codeIndicateur": "OFF_1"}
+        assert session.gets[1]["url"] == MARKET_API_BASE_URL + "/indicateur/stat-offres"
+        assert session.gets[1]["json"] == body
+        assert session.gets[1]["headers"]["Authorization"] == "Bearer T1"
+        assert len(sleeps) == 1
+
+    def test_le_client_marche_du_travail_demande_son_propre_scope(self):
+        from src.france_travail.auth import MARKET_SCOPE
+        from src.france_travail.client import build_market_client
+
+        client = build_market_client(CREDENTIALS)
+        assert client._tokens._scope == MARKET_SCOPE == "api_stats-offres-demandes-emploiv1 offresetdemandesemploi"

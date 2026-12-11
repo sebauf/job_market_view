@@ -11,6 +11,7 @@ import {
   RegionStats,
   ScanDates,
 } from '../application/ports/market.read-model';
+import { FtMarketCouple } from '../domain/ft-market';
 import { JobSheet } from '../domain/job-sheet';
 import { RomeOfferCount, RomeReferentialNode } from '../domain/job-tree';
 import { MarketScope } from '../domain/market-scope';
@@ -51,6 +52,7 @@ export class MongoMarketReadModel extends MarketReadModel {
   private readonly runs: Collection;
   private readonly romeReferentialNodes: Collection;
   private readonly romeJobSheets: Collection<JobSheetDocument>;
+  private readonly ftMarket: Collection;
   private readonly cache: TtlCache;
 
   constructor(@Inject(MONGO_DB) db: Db, @Inject(CLOCK) clock: Clock) {
@@ -61,6 +63,9 @@ export class MongoMarketReadModel extends MarketReadModel {
     this.romeReferentialNodes = db.collection('rome_referential');
     // Écrite par pipeline/src/collect/rome_job_sheets.py ; ~1 900 fiches, lues par `_id`.
     this.romeJobSheets = db.collection<JobSheetDocument>('rome_job_sheets');
+    // Écrite par pipeline/src/collect/ft_market_stats.py ; un document par couple
+    // métier × département, index `romeCode` créé par le pipeline.
+    this.ftMarket = db.collection('ft_market_quarterly');
     this.cache = new TtlCache(MARKET_CACHE_TTL_MS, clock);
   }
 
@@ -174,6 +179,33 @@ export class MongoMarketReadModel extends MarketReadModel {
       return row === null ? null : toJobSheet(row);
     });
   }
+
+  ftMarketCouples(romeCode: string): Promise<FtMarketCouple[]> {
+    return this.cache.get(`ftMarket:${romeCode}`, async () => {
+      const rows = await this.ftMarket
+        .find({ romeCode }, { projection: { departementCode: 1, departementName: 1, romeCode: 1, latestPeriod: 1, latest: 1 } })
+        .toArray();
+      return rows.filter((row) => typeof row.departementCode === 'string').map(toFtMarketCouple);
+    });
+  }
+}
+
+function toFtMarketCouple(row: Document): FtMarketCouple {
+  const latest: Document = row.latest ?? {};
+  return {
+    departementCode: row.departementCode as string,
+    departementName: textOf(row.departementName),
+    romeCode: String(row.romeCode),
+    period: textOf(row.latestPeriod),
+    offersAll: numberOf(latest.offersAll),
+    offersFt: numberOf(latest.offersFt),
+    jobseekersAbc: numberOf(latest.jobseekersAbc),
+    jobseekersA: numberOf(latest.jobseekersA),
+  };
+}
+
+function numberOf(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
 function toJobSheet(row: Document): JobSheet {
