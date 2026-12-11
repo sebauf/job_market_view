@@ -8,6 +8,7 @@ import { JobBridgesSection } from '@/components/JobBridgesSection';
 import { JobProfileSection } from '@/components/JobProfileSection';
 import { JobSheetSection } from '@/components/JobSheetSection';
 import { JobseekersSection } from '@/components/JobseekersSection';
+import { MarketHistoryChart } from '@/components/MarketHistoryChart';
 import { RegionList } from '@/components/RegionList';
 import { SalaryTrendChart } from '@/components/SalaryTrendChart';
 import { salaryText, sampleText } from '@/components/SalaryValue';
@@ -22,6 +23,7 @@ import {
   getJobProfile,
   getJobSheet,
   getJobseekers,
+  getMarketHistory,
   getOverview,
   getRegions,
   getSalaryTrend,
@@ -33,13 +35,14 @@ import { parseRome } from '@/lib/search-params';
  * Fiche d'un métier ROME : volume, salaire, ce qu'est le métier (ROME 4.0),
  * ce que demandent ses offres, métiers proches (passerelles),
  * contrats, régions, photographie du jour et évolution, offres et demandeurs
- * selon France Travail, puis détail par département.
+ * selon France Travail et leur évolution depuis 2021, puis détail par
+ * département.
  */
 export default async function JobPage({ params }: { params: Promise<{ rome: string }> }) {
   const rome = parseRome((await params).rome);
   if (rome === null) notFound();
 
-  const [overview, trend, regions, daily, history, departements, jobSheet, jobseekers, profile, bridges] = await Promise.all([
+  const [overview, trend, regions, daily, history, departements, jobSheet, jobseekers, profile, bridges, marketHistory] = await Promise.all([
     getOverview({ rome }),
     getSalaryTrend({ rome }),
     getRegions({ rome }),
@@ -50,6 +53,7 @@ export default async function JobPage({ params }: { params: Promise<{ rome: stri
     getJobseekers(rome),
     getJobProfile(rome),
     getJobBridges(rome),
+    getMarketHistory(rome),
   ]);
   const days = overview.recentWindowDays;
 
@@ -121,6 +125,10 @@ export default async function JobPage({ params }: { params: Promise<{ rome: stri
         subtitle="Selon France Travail, au dernier trimestre publié : combien de demandeurs pour une offre, par département"
       >
         <JobseekersSection breakdown={jobseekers} />
+      </Section>
+
+      <Section title="Le marché depuis 2021" subtitle="Selon France Travail : offres et demandeurs d’emploi, trimestre par trimestre">
+        <MarketHistoryChart history={marketHistory} scopeLabel="Somme des départements où nos offres ont vu ce métier" />
       </Section>
 
       <Section title="Par département" subtitle="Offres ouvertes ; touchez un département pour ce métier sur place">

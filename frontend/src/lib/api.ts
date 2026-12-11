@@ -48,6 +48,8 @@ export type JobseekersFigures = Schemas['JobseekersFiguresResponse'];
 export type JobProfile = Schemas['JobProfileResponse'];
 export type JobBridges = Schemas['JobBridgesResponse'];
 export type Bridge = Schemas['BridgeResponse'];
+export type MarketHistory = Schemas['MarketHistoryResponse'];
+export type MarketHistoryPoint = Schemas['MarketHistoryPointResponse'];
 export type ProfileKind = Schemas['ProfileKindResponse'];
 export type ProfileItem = Schemas['ProfileItemResponse'];
 export type DailyFigures = Schemas['DailyFiguresResponse'];
@@ -175,6 +177,11 @@ export function getJobProfile(rome: string): Promise<JobProfile> {
 /** Passerelles de reconversion d'un métier, chiffres de la France ou d'un département. */
 export function getJobBridges(rome: string, departement: string | null = null): Promise<JobBridges> {
   return request(`/market/job-bridges${query({ rome, departement })}`);
+}
+
+/** Le marché du métier depuis 2021 selon France Travail ; France (départements collectés) si `departement` est nul. */
+export function getMarketHistory(rome: string, departement: string | null = null): Promise<MarketHistory> {
+  return request(`/market/history${query({ rome, departement })}`);
 }
 
 /** Périmètre de la photographie quotidienne : métier, département, les deux ou aucun. */

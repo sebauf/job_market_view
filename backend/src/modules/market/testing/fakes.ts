@@ -7,6 +7,7 @@ import {
   ScanDates,
 } from '../application/ports/market.read-model';
 import { FtMarketCouple } from '../domain/ft-market';
+import { FtMarketCoupleSeries, FtMarketPoint } from '../domain/ft-market-history';
 import { JobSkills } from '../domain/job-bridges';
 import { JobProfileSnapshot } from '../domain/job-profile';
 import { JobSheet } from '../domain/job-sheet';
@@ -26,6 +27,7 @@ export interface FakeMarketData {
   romeCounts: RomeOfferCount[];
   jobSheets: JobSheet[];
   ftMarket: FtMarketCouple[];
+  ftSeries: (FtMarketCoupleSeries & { romeCode: string })[];
   jobProfiles: JobProfileSnapshot[];
 }
 
@@ -63,6 +65,20 @@ export function ftMarketCouple(overrides: Partial<FtMarketCouple> = {}): FtMarke
     jobseekersA: 260,
     ...overrides,
   };
+}
+
+/** Point trimestriel France Travail ; `overrides` remplace les effectifs. */
+export function ftMarketPoint(period: string, overrides: Partial<FtMarketPoint> = {}): FtMarketPoint {
+  return { period, offersAll: 1000, offersFt: 300, offersAll12m: 4000, jobseekersAbc: 2000, jobseekersA: 1500, ...overrides };
+}
+
+/** Série d'un couple, un point par trimestre de `periods`. */
+export function ftMarketSeries(
+  departementCode: string,
+  periods: string[],
+  romeCode = 'M1805',
+): FtMarketCoupleSeries & { romeCode: string } {
+  return { romeCode, departementCode, departementName: null, points: periods.map((period) => ftMarketPoint(period)) };
 }
 
 export function m1805Sheet(): JobSheet {
@@ -131,6 +147,10 @@ export function defaultMarketData(): FakeMarketData {
       ftMarketCouple({ departementCode: '69', departementName: 'Rhône', offersAll: 20, offersFt: 10, jobseekersAbc: 200, jobseekersA: 150 }),
       ftMarketCouple({ departementCode: '13', departementName: 'Bouches-du-Rhône', period: '2026T1', offersAll: 500 }),
     ],
+    ftSeries: [
+      ftMarketSeries('75', ['2025T1', '2025T2', '2025T3', '2025T4', '2026T1', '2026T2']),
+      ftMarketSeries('69', ['2025T1', '2025T2', '2025T3', '2025T4', '2026T1', '2026T2']),
+    ],
   };
 }
 
@@ -190,6 +210,10 @@ export class FakeMarketReadModel extends MarketReadModel {
 
   async ftMarketCouples(romeCode: string): Promise<FtMarketCouple[]> {
     return this.data.ftMarket.filter((couple) => couple.romeCode === romeCode);
+  }
+
+  async ftMarketSeries(romeCode: string): Promise<FtMarketCoupleSeries[]> {
+    return this.data.ftSeries.filter((series) => series.romeCode === romeCode);
   }
 
   async latestJobProfile(romeCode: string): Promise<JobProfileSnapshot | null> {

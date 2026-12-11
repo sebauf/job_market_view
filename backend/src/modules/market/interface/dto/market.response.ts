@@ -446,3 +446,69 @@ export class JobBridgesResponse {
   @ApiProperty({ type: [BridgeResponse] })
   bridges!: BridgeResponse[];
 }
+
+export class MarketHistoryPointResponse {
+  @ApiProperty({ example: '2026T2' })
+  period!: string;
+
+  @ApiProperty({ description: 'Offres enregistrées dans le trimestre, toutes sources', example: 2440 })
+  offersAll!: number;
+
+  @ApiProperty({ description: 'Dont offres déposées à France Travail', example: 300 })
+  offersFt!: number;
+
+  @ApiProperty({ description: 'Offres enregistrées sur les 12 derniers mois, toutes sources', example: 9800 })
+  offersAll12m!: number;
+
+  @ApiProperty({ description: 'Demandeurs d’emploi en catégories A, B, C en fin de trimestre', example: 3700 })
+  jobseekersAbc!: number;
+
+  @ApiProperty({ description: 'Dont catégorie A', example: 2600 })
+  jobseekersA!: number;
+
+  @ApiProperty({ type: Number, nullable: true, description: 'Demandeurs A, B, C par offre ; null sous minOffersForRatio offres', example: 1.5 })
+  jobseekersPerOffer!: number | null;
+
+  @ApiProperty({ description: 'Départements qui publient ce trimestre', example: 96 })
+  departements!: number;
+}
+
+export class YearOverYearResponse {
+  @ApiProperty({ example: '2025T2', description: 'Trimestre de comparaison, un an plus tôt' })
+  previousPeriod!: string;
+
+  @ApiProperty({ type: Number, nullable: true, description: 'Variation des offres sur 12 mois glissants (0.1 = +10 %)', example: -0.12 })
+  offersAll12m!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true, description: 'Variation des demandeurs A, B, C (0.1 = +10 %)', example: 0.05 })
+  jobseekersAbc!: number | null;
+}
+
+export class MarketHistoryResponse {
+  @ApiProperty({ example: 'M1805' })
+  romeCode!: string;
+
+  @ApiProperty({ type: String, nullable: true, example: '69', description: 'null : somme des départements collectés' })
+  departementCode!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: 'Rhône' })
+  departementName!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: '2026T2', description: 'Dernier trimestre affiché' })
+  latestPeriod!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: '2e trimestre 2026' })
+  latestPeriodLabel!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: null, description: 'Trimestre publié mais encore en cours de relecture, pas affiché' })
+  pendingPeriod!: string | null;
+
+  @ApiProperty({ example: 30 })
+  minOffersForRatio!: number;
+
+  @ApiProperty({ type: [MarketHistoryPointResponse], description: 'Du plus ancien au plus récent, depuis 2021T1' })
+  points!: MarketHistoryPointResponse[];
+
+  @ApiProperty({ type: YearOverYearResponse, nullable: true })
+  yearOverYear!: YearOverYearResponse | null;
+}

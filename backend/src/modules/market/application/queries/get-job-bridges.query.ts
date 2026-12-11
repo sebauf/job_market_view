@@ -55,7 +55,7 @@ export class GetJobBridgesQuery {
 
   async execute(input: { rome?: unknown; departement?: unknown }): Promise<JobBridgesView> {
     const rome = RomeCode.create(input.rome).value;
-    const departement = isBlank(input.departement) ? null : DepartementCode.create(input.departement).value;
+    const departement = DepartementCode.optional(input.departement)?.value ?? null;
     const [catalog, date] = await Promise.all([this.market.jobSkillsCatalog(), this.daily.latestDate()]);
     const source = catalog.find((job) => job.romeCode === rome);
     const bridges = source === undefined ? [] : findBridges(source, catalog);
@@ -99,8 +99,4 @@ export function jobFigures(row: DailyStatsRow | null, couples: FtMarketCouple[],
     jobseekersPerOffer:
       current.length === 0 ? null : jobseekersPerOffer(sum((couple) => couple.offersAll), sum((couple) => couple.jobseekersAbc)),
   };
-}
-
-function isBlank(value: unknown): boolean {
-  return value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
 }

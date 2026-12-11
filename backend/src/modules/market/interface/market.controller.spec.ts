@@ -7,6 +7,7 @@ import { GetJobProfileQuery } from '../application/queries/get-job-profile.query
 import { GetJobSheetQuery } from '../application/queries/get-job-sheet.query';
 import { GetJobTreeQuery } from '../application/queries/get-job-tree.query';
 import { GetJobseekersQuery } from '../application/queries/get-jobseekers.query';
+import { GetMarketHistoryQuery } from '../application/queries/get-market-history.query';
 import { GetMarketFiltersQuery } from '../application/queries/get-market-filters.query';
 import { GetMarketOverviewQuery } from '../application/queries/get-market-overview.query';
 import { GetRegionsQuery } from '../application/queries/get-regions.query';
@@ -34,6 +35,7 @@ describe('Market — API', () => {
         GetJobseekersQuery,
         GetJobProfileQuery,
         GetJobBridgesQuery,
+        GetMarketHistoryQuery,
         { provide: DailyStatsReadModel, useValue: new FakeDailyStatsReadModel() },
         { provide: CLOCK, useValue: () => new Date('2026-12-09T12:00:00Z') },
         { provide: MarketReadModel, useValue: new FakeMarketReadModel() },
@@ -43,7 +45,7 @@ describe('Market — API', () => {
 
   afterEach(() => closeApp(app));
 
-  it.each(['overview', 'jobs', 'salary-trend', 'regions', 'filters', 'job-tree', 'job-sheet?rome=M1805', 'jobseekers?rome=M1805', 'job-profile?rome=M1805', 'job-bridges?rome=M1805'])('exige un jeton sur /market/%s', async (path) => {
+  it.each(['overview', 'jobs', 'salary-trend', 'regions', 'filters', 'job-tree', 'job-sheet?rome=M1805', 'jobseekers?rome=M1805', 'job-profile?rome=M1805', 'job-bridges?rome=M1805', 'history?rome=M1805'])('exige un jeton sur /market/%s', async (path) => {
     expect((await app.inject({ method: 'GET', url: `/api/v1/market/${path}` })).statusCode).toBe(401);
   });
 
@@ -137,6 +139,17 @@ describe('Market — API', () => {
       romeCode: 'M1805',
       departementCode: '69',
       detailed: true,
+    });
+  });
+
+  it('renvoie le marché du métier depuis 2021 selon France Travail', async () => {
+    const response = await app.inject({ method: 'GET', url: '/api/v1/market/history?rome=M1805', headers: authAs() });
+
+    expect(response.statusCode).toBe(200);
+    expect(jsonOf<{ romeCode: string; latestPeriod: string; points: unknown[] }>(response)).toMatchObject({
+      romeCode: 'M1805',
+      latestPeriod: '2026T2',
+      points: expect.any(Array),
     });
   });
 });

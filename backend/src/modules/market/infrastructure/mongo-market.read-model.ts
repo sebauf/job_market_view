@@ -12,6 +12,7 @@ import {
   ScanDates,
 } from '../application/ports/market.read-model';
 import { FtMarketCouple } from '../domain/ft-market';
+import { FtMarketCoupleSeries, FtMarketPoint } from '../domain/ft-market-history';
 import { JobSkills } from '../domain/job-bridges';
 import { JobProfileSnapshot, PROFILE_KINDS, ProfileItem, ProfileKind } from '../domain/job-profile';
 import { JobSheet } from '../domain/job-sheet';
@@ -195,6 +196,15 @@ export class MongoMarketReadModel extends MarketReadModel {
     });
   }
 
+  ftMarketSeries(romeCode: string): Promise<FtMarketCoupleSeries[]> {
+    return this.cache.get(`ftMarketSeries:${romeCode}`, async () => {
+      const rows = await this.ftMarket
+        .find({ romeCode }, { projection: { departementCode: 1, departementName: 1, series: 1 } })
+        .toArray();
+      return rows.filter((row) => typeof row.departementCode === 'string').map(toFtMarketSeries);
+    });
+  }
+
   latestJobProfile(romeCode: string): Promise<JobProfileSnapshot | null> {
     return this.cache.get(`jobProfile:${romeCode}`, () => this.findJobProfile({ romeCode }));
   }
@@ -258,6 +268,25 @@ function toFtMarketCouple(row: Document): FtMarketCouple {
     offersFt: numberOf(latest.offersFt),
     jobseekersAbc: numberOf(latest.jobseekersAbc),
     jobseekersA: numberOf(latest.jobseekersA),
+  };
+}
+
+function toFtMarketSeries(row: Document): FtMarketCoupleSeries {
+  return {
+    departementCode: row.departementCode as string,
+    departementName: textOf(row.departementName),
+    points: documentsOf(row.series)
+      .filter((point) => typeof point.period === 'string')
+      .map(
+        (point): FtMarketPoint => ({
+          period: point.period as string,
+          offersAll: numberOf(point.offersAll),
+          offersFt: numberOf(point.offersFt),
+          offersAll12m: numberOf(point.offersAll12m),
+          jobseekersAbc: numberOf(point.jobseekersAbc),
+          jobseekersA: numberOf(point.jobseekersA),
+        }),
+      ),
   };
 }
 

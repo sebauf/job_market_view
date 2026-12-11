@@ -4,9 +4,10 @@ import { DailyFiguresGrid } from '@/components/DailyFigures';
 import { DailyJobList } from '@/components/DailyJobList';
 import { DailyTrendChart } from '@/components/DailyTrendChart';
 import { JobBridgesSection } from '@/components/JobBridgesSection';
+import { MarketHistoryChart } from '@/components/MarketHistoryChart';
 import { Section } from '@/components/Section';
 import { SourceNote } from '@/components/SourceNote';
-import { getDailyHistory, getDailyJobs, getDailySnapshot, getJobBridges } from '@/lib/api';
+import { getDailyHistory, getDailyJobs, getDailySnapshot, getJobBridges, getMarketHistory } from '@/lib/api';
 import { formatCount, formatDay } from '@/lib/format';
 import { parseDepartement, parseRome, type RawSearchParams } from '@/lib/search-params';
 
@@ -30,11 +31,12 @@ export default async function DepartementPage({
   if (departement === null) notFound();
   const rome = parseRome((await searchParams).rome);
 
-  const [snapshot, history, jobs, bridges] = await Promise.all([
+  const [snapshot, history, jobs, bridges, marketHistory] = await Promise.all([
     getDailySnapshot({ rome, departement }),
     getDailyHistory({ rome, departement }),
     rome === null ? getDailyJobs({ departement, limit: DEPARTEMENT_TOP_JOBS }) : Promise.resolve(null),
     rome !== null ? getJobBridges(rome, departement) : Promise.resolve(null),
+    rome !== null ? getMarketHistory(rome, departement) : Promise.resolve(null),
   ]);
   const name = snapshot.departementName ?? `Département ${departement}`;
 
@@ -73,6 +75,12 @@ export default async function DepartementPage({
       <Section title="Évolution jour par jour" subtitle={`${history.days} derniers jours de collecte`}>
         <DailyTrendChart points={history.points} />
       </Section>
+
+      {marketHistory && (
+        <Section title="Le marché depuis 2021" subtitle="Selon France Travail : offres et demandeurs d’emploi, trimestre par trimestre">
+          <MarketHistoryChart history={marketHistory} scopeLabel={name} />
+        </Section>
+      )}
 
       {bridges && (
         <Section

@@ -40,7 +40,7 @@ export class JobSheetQueryDto {
   rome!: string;
 }
 
-export class JobBridgesQueryDto extends JobSheetQueryDto {
+export class JobInDepartementQueryDto extends JobSheetQueryDto {
   @ApiPropertyOptional({ description: 'Code de département INSEE : chiffres du département plutôt que de la France', example: '69' })
   @IsOptional()
   @IsString()

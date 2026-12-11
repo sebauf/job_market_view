@@ -262,6 +262,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/market/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Le marché d’un métier depuis 2021 selon France Travail : offres enregistrées et demandeurs d’emploi par trimestre, France (départements collectés) ou un département */
+        get: operations["MarketController_getHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/market/daily/snapshot": {
         parameters: {
             query?: never;
@@ -890,6 +907,90 @@ export interface components {
             minSimilarity: number;
             bridges: components["schemas"]["BridgeResponse"][];
         };
+        MarketHistoryPointResponse: {
+            /** @example 2026T2 */
+            period: string;
+            /**
+             * @description Offres enregistrées dans le trimestre, toutes sources
+             * @example 2440
+             */
+            offersAll: number;
+            /**
+             * @description Dont offres déposées à France Travail
+             * @example 300
+             */
+            offersFt: number;
+            /**
+             * @description Offres enregistrées sur les 12 derniers mois, toutes sources
+             * @example 9800
+             */
+            offersAll12m: number;
+            /**
+             * @description Demandeurs d’emploi en catégories A, B, C en fin de trimestre
+             * @example 3700
+             */
+            jobseekersAbc: number;
+            /**
+             * @description Dont catégorie A
+             * @example 2600
+             */
+            jobseekersA: number;
+            /**
+             * @description Demandeurs A, B, C par offre ; null sous minOffersForRatio offres
+             * @example 1.5
+             */
+            jobseekersPerOffer: number | null;
+            /**
+             * @description Départements qui publient ce trimestre
+             * @example 96
+             */
+            departements: number;
+        };
+        YearOverYearResponse: {
+            /**
+             * @description Trimestre de comparaison, un an plus tôt
+             * @example 2025T2
+             */
+            previousPeriod: string;
+            /**
+             * @description Variation des offres sur 12 mois glissants (0.1 = +10 %)
+             * @example -0.12
+             */
+            offersAll12m: number | null;
+            /**
+             * @description Variation des demandeurs A, B, C (0.1 = +10 %)
+             * @example 0.05
+             */
+            jobseekersAbc: number | null;
+        };
+        MarketHistoryResponse: {
+            /** @example M1805 */
+            romeCode: string;
+            /**
+             * @description null : somme des départements collectés
+             * @example 69
+             */
+            departementCode: string | null;
+            /** @example Rhône */
+            departementName: string | null;
+            /**
+             * @description Dernier trimestre affiché
+             * @example 2026T2
+             */
+            latestPeriod: string | null;
+            /** @example 2e trimestre 2026 */
+            latestPeriodLabel: string | null;
+            /**
+             * @description Trimestre publié mais encore en cours de relecture, pas affiché
+             * @example null
+             */
+            pendingPeriod: string | null;
+            /** @example 30 */
+            minOffersForRatio: number;
+            /** @description Du plus ancien au plus récent, depuis 2021T1 */
+            points: components["schemas"]["MarketHistoryPointResponse"][];
+            yearOverYear: components["schemas"]["YearOverYearResponse"] | null;
+        };
         AgeDistributionResponse: {
             /**
              * @description Effectif de la distribution
@@ -1415,6 +1516,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobBridgesResponse"];
+                };
+            };
+        };
+    };
+    MarketController_getHistory: {
+        parameters: {
+            query: {
+                /** @description Code métier ROME */
+                rome: string;
+                /** @description Code de département INSEE : chiffres du département plutôt que de la France */
+                departement?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketHistoryResponse"];
                 };
             };
         };

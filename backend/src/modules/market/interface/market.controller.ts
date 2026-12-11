@@ -5,14 +5,16 @@ import { GetJobProfileQuery } from '../application/queries/get-job-profile.query
 import { GetJobSheetQuery } from '../application/queries/get-job-sheet.query';
 import { GetJobTreeQuery } from '../application/queries/get-job-tree.query';
 import { GetJobseekersQuery } from '../application/queries/get-jobseekers.query';
+import { GetMarketHistoryQuery } from '../application/queries/get-market-history.query';
 import { GetMarketFiltersQuery } from '../application/queries/get-market-filters.query';
 import { GetMarketOverviewQuery } from '../application/queries/get-market-overview.query';
 import { GetRegionsQuery } from '../application/queries/get-regions.query';
 import { GetSalaryTrendQuery } from '../application/queries/get-salary-trend.query';
 import { GetTopJobsQuery } from '../application/queries/get-top-jobs.query';
-import { JobBridgesQueryDto, JobSheetQueryDto, MarketScopeQueryDto, RegionsQueryDto, TopJobsQueryDto } from './dto/market.query';
+import { JobInDepartementQueryDto, JobSheetQueryDto, MarketScopeQueryDto, RegionsQueryDto, TopJobsQueryDto } from './dto/market.query';
 import {
   JobBridgesResponse,
+  MarketHistoryResponse,
   JobProfileResponse,
   JobSheetResultResponse,
   JobseekersBreakdownResponse,
@@ -39,6 +41,7 @@ export class MarketController {
     private readonly jobseekers: GetJobseekersQuery,
     private readonly jobProfile: GetJobProfileQuery,
     private readonly jobBridges: GetJobBridgesQuery,
+    private readonly history: GetMarketHistoryQuery,
   ) {}
 
   @Get('overview')
@@ -117,7 +120,17 @@ export class MarketController {
       'Passerelles de reconversion : métiers dont la fiche ROME partage le plus de compétences, avec leurs offres, salaire et demandeurs par offre',
   })
   @ApiResponse({ status: 200, type: JobBridgesResponse })
-  getJobBridges(@Query() query: JobBridgesQueryDto): Promise<JobBridgesResponse> {
+  getJobBridges(@Query() query: JobInDepartementQueryDto): Promise<JobBridgesResponse> {
     return this.jobBridges.execute(query);
+  }
+
+  @Get('history')
+  @ApiOperation({
+    summary:
+      'Le marché d’un métier depuis 2021 selon France Travail : offres enregistrées et demandeurs d’emploi par trimestre, France (départements collectés) ou un département',
+  })
+  @ApiResponse({ status: 200, type: MarketHistoryResponse })
+  getHistory(@Query() query: JobInDepartementQueryDto): Promise<MarketHistoryResponse> {
+    return this.history.execute(query);
   }
 }
