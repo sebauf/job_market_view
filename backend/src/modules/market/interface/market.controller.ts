@@ -1,15 +1,25 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { GetJobBridgesQuery } from '../application/queries/get-job-bridges.query';
+import { GetJobProfileQuery } from '../application/queries/get-job-profile.query';
 import { GetJobSheetQuery } from '../application/queries/get-job-sheet.query';
 import { GetJobTreeQuery } from '../application/queries/get-job-tree.query';
 import { GetJobseekersQuery } from '../application/queries/get-jobseekers.query';
+import { GetHiringCompaniesQuery } from '../application/queries/get-hiring-companies.query';
+import { GetJobAccessQuery } from '../application/queries/get-job-access.query';
+import { GetMarketHistoryQuery } from '../application/queries/get-market-history.query';
 import { GetMarketFiltersQuery } from '../application/queries/get-market-filters.query';
 import { GetMarketOverviewQuery } from '../application/queries/get-market-overview.query';
 import { GetRegionsQuery } from '../application/queries/get-regions.query';
 import { GetSalaryTrendQuery } from '../application/queries/get-salary-trend.query';
 import { GetTopJobsQuery } from '../application/queries/get-top-jobs.query';
-import { JobSheetQueryDto, MarketScopeQueryDto, RegionsQueryDto, TopJobsQueryDto } from './dto/market.query';
+import { JobInDepartementQueryDto, JobSheetQueryDto, MarketScopeQueryDto, RegionsQueryDto, TopJobsQueryDto } from './dto/market.query';
 import {
+  JobBridgesResponse,
+  MarketHistoryResponse,
+  HiringCompaniesResponse,
+  JobAccessResponse,
+  JobProfileResponse,
   JobSheetResultResponse,
   JobseekersBreakdownResponse,
   JobTreeResponse,
@@ -33,6 +43,11 @@ export class MarketController {
     private readonly jobTree: GetJobTreeQuery,
     private readonly jobSheet: GetJobSheetQuery,
     private readonly jobseekers: GetJobseekersQuery,
+    private readonly jobProfile: GetJobProfileQuery,
+    private readonly jobBridges: GetJobBridgesQuery,
+    private readonly history: GetMarketHistoryQuery,
+    private readonly hiringCompanies: GetHiringCompaniesQuery,
+    private readonly jobAccess: GetJobAccessQuery,
   ) {}
 
   @Get('overview')
@@ -93,5 +108,55 @@ export class MarketController {
   @ApiResponse({ status: 200, type: JobseekersBreakdownResponse })
   getJobseekers(@Query() query: JobSheetQueryDto): Promise<JobseekersBreakdownResponse> {
     return this.jobseekers.execute(query);
+  }
+
+  @Get('job-profile')
+  @ApiOperation({
+    summary:
+      'Ce que demandent les offres ouvertes d’un métier : compétences, qualités, permis, langues, expérience, horaires ; tendance sur 90 jours',
+  })
+  @ApiResponse({ status: 200, type: JobProfileResponse })
+  getJobProfile(@Query() query: JobSheetQueryDto): Promise<JobProfileResponse> {
+    return this.jobProfile.execute(query);
+  }
+
+  @Get('job-bridges')
+  @ApiOperation({
+    summary:
+      'Passerelles de reconversion : métiers dont la fiche ROME partage le plus de compétences, avec leurs offres, salaire et demandeurs par offre',
+  })
+  @ApiResponse({ status: 200, type: JobBridgesResponse })
+  getJobBridges(@Query() query: JobInDepartementQueryDto): Promise<JobBridgesResponse> {
+    return this.jobBridges.execute(query);
+  }
+
+  @Get('history')
+  @ApiOperation({
+    summary:
+      'Le marché d’un métier depuis 2021 selon France Travail : offres enregistrées et demandeurs d’emploi par trimestre, France (départements collectés) ou un département',
+  })
+  @ApiResponse({ status: 200, type: MarketHistoryResponse })
+  getHistory(@Query() query: JobInDepartementQueryDto): Promise<MarketHistoryResponse> {
+    return this.history.execute(query);
+  }
+
+  @Get('hiring-companies')
+  @ApiOperation({
+    summary:
+      'Le marché caché d’un métier : entreprises susceptibles de recruter dans les 6 mois selon La Bonne Boite, et employeurs qui publient chez nous, par département',
+  })
+  @ApiResponse({ status: 200, type: HiringCompaniesResponse })
+  getHiringCompanies(@Query() query: JobSheetQueryDto): Promise<HiringCompaniesResponse> {
+    return this.hiringCompanies.execute(query);
+  }
+
+  @Get('job-access')
+  @ApiOperation({
+    summary:
+      'Chances de retour à l’emploi : part des demandeurs (A, B) de ce métier revenus à l’emploi dans les 6 mois, par département, selon France Travail',
+  })
+  @ApiResponse({ status: 200, type: JobAccessResponse })
+  getJobAccess(@Query() query: JobSheetQueryDto): Promise<JobAccessResponse> {
+    return this.jobAccess.execute(query);
   }
 }

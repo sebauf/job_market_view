@@ -228,6 +228,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/market/job-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ce que demandent les offres ouvertes d’un métier : compétences, qualités, permis, langues, expérience, horaires ; tendance sur 90 jours */
+        get: operations["MarketController_getJobProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/market/job-bridges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Passerelles de reconversion : métiers dont la fiche ROME partage le plus de compétences, avec leurs offres, salaire et demandeurs par offre */
+        get: operations["MarketController_getJobBridges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/market/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Le marché d’un métier depuis 2021 selon France Travail : offres enregistrées et demandeurs d’emploi par trimestre, France (départements collectés) ou un département */
+        get: operations["MarketController_getHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/market/hiring-companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Le marché caché d’un métier : entreprises susceptibles de recruter dans les 6 mois selon La Bonne Boite, et employeurs qui publient chez nous, par département */
+        get: operations["MarketController_getHiringCompanies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/market/job-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chances de retour à l’emploi : part des demandeurs (A, B) de ce métier revenus à l’emploi dans les 6 mois, par département, selon France Travail */
+        get: operations["MarketController_getJobAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/market/daily/snapshot": {
         parameters: {
             query?: never;
@@ -710,6 +795,345 @@ export interface components {
             total: components["schemas"]["JobseekersFiguresResponse"] | null;
             departements: components["schemas"]["JobseekersDepartementResponse"][];
         };
+        ProfileItemResponse: {
+            /** @example Concevoir une application web */
+            label: string;
+            /**
+             * @description Part des offres ouvertes qui citent l’élément (0 à 1)
+             * @example 0.5
+             */
+            share: number;
+            /**
+             * @description Part des offres ouvertes qui l’exigent (0 à 1)
+             * @example 0.3
+             */
+            requiredShare: number;
+            /**
+             * @description Évolution de la part en points depuis previousDate
+             * @example 4.5
+             */
+            trendPoints: number | null;
+            /** @description Compétence principale de la fiche ROME (même libellé) ; null hors compétences ou sans fiche détaillée */
+            inReferential: boolean | null;
+        };
+        ProfileKindResponse: {
+            /** @enum {string} */
+            kind: "skills" | "qualities" | "licences" | "languages" | "schedules" | "experience";
+            /** @example Compétences */
+            label: string;
+            /**
+             * @description Part des offres ouvertes qui renseignent ce genre
+             * @example 0.75
+             */
+            filledShare: number;
+            /** @description Les plus cités, au plus 10 */
+            items: components["schemas"]["ProfileItemResponse"][];
+        };
+        RisingItemResponse: {
+            /** @enum {string} */
+            kind: "skills" | "qualities" | "licences" | "languages" | "schedules" | "experience";
+            /** @example Compétences */
+            kindLabel: string;
+            /** @example Rédiger des tests */
+            label: string;
+            /** @example 0.25 */
+            share: number;
+            /**
+             * @description Hausse de la part, en points
+             * @example 5
+             */
+            trendPoints: number;
+        };
+        JobProfileResponse: {
+            /** @example M1805 */
+            romeCode: string;
+            /**
+             * @description Jour de la photographie
+             * @example 2026-12-11
+             */
+            date: string | null;
+            /**
+             * @description Photographie de comparaison des tendances
+             * @example 2026-09-12
+             */
+            previousDate: string | null;
+            /** @example 200 */
+            openOffers: number;
+            /**
+             * @description Offres ouvertes sous lesquelles aucune part n’est publiée
+             * @example 30
+             */
+            minSample: number;
+            belowSample: boolean;
+            kinds: components["schemas"]["ProfileKindResponse"][];
+            /** @description Éléments en hausse d’au moins 3 points, 5 au plus */
+            rising: components["schemas"]["RisingItemResponse"][];
+            /** @description Compétences principales de la fiche ROME absentes des plus citées par les offres */
+            referentialNotCited: string[];
+        };
+        JobFiguresResponse: {
+            /**
+             * @description Offres ouvertes à la dernière photographie
+             * @example 1200
+             */
+            openOffers: number;
+            /**
+             * @description Salaire médian brut annuel ; null sous 30 offres
+             * @example 42000
+             */
+            salaryMedian: number | null;
+            /**
+             * @description Demandeurs A, B, C par offre (dernier trimestre) ; null sous 30 offres
+             * @example 0.8
+             */
+            jobseekersPerOffer: number | null;
+        };
+        BridgeResponse: {
+            /**
+             * @description Offres ouvertes à la dernière photographie
+             * @example 1200
+             */
+            openOffers: number;
+            /**
+             * @description Salaire médian brut annuel ; null sous 30 offres
+             * @example 42000
+             */
+            salaryMedian: number | null;
+            /**
+             * @description Demandeurs A, B, C par offre (dernier trimestre) ; null sous 30 offres
+             * @example 0.8
+             */
+            jobseekersPerOffer: number | null;
+            /** @example M1806 */
+            romeCode: string;
+            /** @example Conseil et maîtrise d’ouvrage en systèmes d’information */
+            label: string;
+            /** @description Accès réglementé : diplôme ou autorisation exigés */
+            regulated: boolean;
+            /**
+             * @description Compétences partagées ÷ compétences des deux fiches (0 à 1)
+             * @example 0.4
+             */
+            similarity: number;
+            sharedSkills: string[];
+            /**
+             * @description Salaire médian de la passerelle moins celui du métier
+             * @example 3000
+             */
+            salaryGap: number | null;
+        };
+        JobBridgesResponse: {
+            /** @example M1805 */
+            romeCode: string;
+            /** @example 69 */
+            departementCode: string | null;
+            /**
+             * @description Jour de la photographie des offres
+             * @example 2026-12-11
+             */
+            date: string | null;
+            /** @description Faux tant que la fiche ROME du métier n’est pas détaillée */
+            detailed: boolean;
+            source: components["schemas"]["JobFiguresResponse"];
+            /** @example 3 */
+            minSharedSkills: number;
+            /** @example 0.15 */
+            minSimilarity: number;
+            bridges: components["schemas"]["BridgeResponse"][];
+        };
+        MarketHistoryPointResponse: {
+            /** @example 2026T2 */
+            period: string;
+            /**
+             * @description Offres enregistrées dans le trimestre, toutes sources
+             * @example 2440
+             */
+            offersAll: number;
+            /**
+             * @description Dont offres déposées à France Travail
+             * @example 300
+             */
+            offersFt: number;
+            /**
+             * @description Offres enregistrées sur les 12 derniers mois, toutes sources
+             * @example 9800
+             */
+            offersAll12m: number;
+            /**
+             * @description Demandeurs d’emploi en catégories A, B, C en fin de trimestre
+             * @example 3700
+             */
+            jobseekersAbc: number;
+            /**
+             * @description Dont catégorie A
+             * @example 2600
+             */
+            jobseekersA: number;
+            /**
+             * @description Demandeurs A, B, C par offre ; null sous minOffersForRatio offres
+             * @example 1.5
+             */
+            jobseekersPerOffer: number | null;
+            /**
+             * @description Départements qui publient ce trimestre
+             * @example 96
+             */
+            departements: number;
+        };
+        YearOverYearResponse: {
+            /**
+             * @description Trimestre de comparaison, un an plus tôt
+             * @example 2025T2
+             */
+            previousPeriod: string;
+            /**
+             * @description Variation des offres sur 12 mois glissants (0.1 = +10 %)
+             * @example -0.12
+             */
+            offersAll12m: number | null;
+            /**
+             * @description Variation des demandeurs A, B, C (0.1 = +10 %)
+             * @example 0.05
+             */
+            jobseekersAbc: number | null;
+        };
+        MarketHistoryResponse: {
+            /** @example M1805 */
+            romeCode: string;
+            /**
+             * @description null : somme des départements collectés
+             * @example 69
+             */
+            departementCode: string | null;
+            /** @example Rhône */
+            departementName: string | null;
+            /**
+             * @description Dernier trimestre affiché
+             * @example 2026T2
+             */
+            latestPeriod: string | null;
+            /** @example 2e trimestre 2026 */
+            latestPeriodLabel: string | null;
+            /**
+             * @description Trimestre publié mais encore en cours de relecture, pas affiché
+             * @example null
+             */
+            pendingPeriod: string | null;
+            /** @example 30 */
+            minOffersForRatio: number;
+            /** @description Du plus ancien au plus récent, depuis 2021T1 */
+            points: components["schemas"]["MarketHistoryPointResponse"][];
+            yearOverYear: components["schemas"]["YearOverYearResponse"] | null;
+        };
+        HiringCompaniesDepartementResponse: {
+            /** @example 75 */
+            departementCode: string;
+            /** @example Paris */
+            departementName: string | null;
+            /** @example M1805 */
+            romeCode: string;
+            /**
+             * @description Entreprises à fort potentiel d’embauche dans les 6 mois (La Bonne Boite)
+             * @example 420
+             */
+            companies: number;
+            /**
+             * @description Employeurs distincts qui publient une offre ouverte chez nous, intermédiaires exclus
+             * @example 85
+             */
+            publishers: number;
+            /**
+             * @description Offres ouvertes chez nous à la dernière photographie
+             * @example 1200
+             */
+            openOffers: number;
+            /**
+             * @description Jour du relevé La Bonne Boite
+             * @example 2026-12-10
+             */
+            fetchedOn: string;
+        };
+        HiringCompaniesResponse: {
+            /** @example M1805 */
+            romeCode: string;
+            /**
+             * @description Offres ouvertes sous lesquelles un département n’est pas relevé
+             * @example 30
+             */
+            minOpenOffers: number;
+            /**
+             * @description Relevé le plus récent
+             * @example 2026-12-10
+             */
+            fetchedOn: string | null;
+            /**
+             * @description Entreprises susceptibles de recruter, somme des départements relevés
+             * @example 550
+             */
+            totalCompanies: number;
+            /** @description Par nombre d’entreprises décroissant */
+            departements: components["schemas"]["HiringCompaniesDepartementResponse"][];
+        };
+        JobAccessDurationResponse: {
+            /**
+             * @description Code de durée d’emploi (nomenclature DUREEEMP)
+             * @example SUP1M
+             */
+            code: string;
+            /** @example Emploi > 1 mois */
+            label: string;
+            /**
+             * @description Retours à l’emploi, somme des départements
+             * @example 150
+             */
+            count: number;
+            /**
+             * @description Taux en %, pondéré ; null sous minCohort demandeurs estimés
+             * @example 42.9
+             */
+            rate: number | null;
+        };
+        JobAccessDepartementResponse: {
+            /** @example 75 */
+            departementCode: string;
+            /** @example Paris */
+            departementName: string;
+            /**
+             * @description Retours en emploi de plus d’un mois
+             * @example 120
+             */
+            count: number | null;
+            /**
+             * @description Taux d’accès à un emploi de plus d’un mois, en % ; null sous minCohort
+             * @example 40
+             */
+            rate: number | null;
+        };
+        JobAccessResponse: {
+            /** @example M1805 */
+            romeCode: string;
+            /**
+             * @description Dernière période publiée (trimestre ou année)
+             * @example 2025T4
+             */
+            period: string | null;
+            /** @example 4e trimestre 2025 */
+            periodLabel: string | null;
+            /**
+             * @description Demandeurs estimés sous lesquels un taux n’est pas publié
+             * @example 30
+             */
+            minCohort: number;
+            /**
+             * @description Durée d’emploi mise en avant
+             * @example SUP1M
+             */
+            mainDuration: string;
+            /** @description Toutes durées, la principale en tête */
+            durations: components["schemas"]["JobAccessDurationResponse"][];
+            /** @description Par taux décroissant */
+            departements: components["schemas"]["JobAccessDepartementResponse"][];
+        };
         AgeDistributionResponse: {
             /**
              * @description Effectif de la distribution
@@ -1189,6 +1613,120 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobseekersBreakdownResponse"];
+                };
+            };
+        };
+    };
+    MarketController_getJobProfile: {
+        parameters: {
+            query: {
+                /** @description Code métier ROME */
+                rome: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobProfileResponse"];
+                };
+            };
+        };
+    };
+    MarketController_getJobBridges: {
+        parameters: {
+            query: {
+                /** @description Code métier ROME */
+                rome: string;
+                /** @description Code de département INSEE : chiffres du département plutôt que de la France */
+                departement?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobBridgesResponse"];
+                };
+            };
+        };
+    };
+    MarketController_getHistory: {
+        parameters: {
+            query: {
+                /** @description Code métier ROME */
+                rome: string;
+                /** @description Code de département INSEE : chiffres du département plutôt que de la France */
+                departement?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketHistoryResponse"];
+                };
+            };
+        };
+    };
+    MarketController_getHiringCompanies: {
+        parameters: {
+            query: {
+                /** @description Code métier ROME */
+                rome: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HiringCompaniesResponse"];
+                };
+            };
+        };
+    };
+    MarketController_getJobAccess: {
+        parameters: {
+            query: {
+                /** @description Code métier ROME */
+                rome: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobAccessResponse"];
                 };
             };
         };

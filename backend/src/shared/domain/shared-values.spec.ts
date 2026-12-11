@@ -32,6 +32,15 @@ describe('DepartementCode', () => {
   it.each([['6'], ['2C'], ['979'], ['unknown'], [undefined]])('refuse %p', (raw) => {
     expect(() => DepartementCode.create(raw)).toThrow(/Code de département invalide/);
   });
+
+  it.each([[undefined], [null], [''], ['  ']])('optional : %p absent donne null', (raw) => {
+    expect(DepartementCode.optional(raw)).toBeNull();
+  });
+
+  it('optional valide un code présent', () => {
+    expect(DepartementCode.optional('2a')?.value).toBe('2A');
+    expect(() => DepartementCode.optional('2C')).toThrow(/Code de département invalide/);
+  });
 });
 
 describe('catégorie de contrat', () => {

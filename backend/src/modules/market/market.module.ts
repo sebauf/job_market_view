@@ -6,6 +6,11 @@ import { GetDailyHistoryQuery } from './application/queries/get-daily-history.qu
 import { GetDailyJobsQuery } from './application/queries/get-daily-jobs.query';
 import { GetDailySnapshotQuery } from './application/queries/get-daily-snapshot.query';
 import { GetDepartementsQuery } from './application/queries/get-departements.query';
+import { GetJobBridgesQuery } from './application/queries/get-job-bridges.query';
+import { GetMarketHistoryQuery } from './application/queries/get-market-history.query';
+import { GetHiringCompaniesQuery } from './application/queries/get-hiring-companies.query';
+import { GetJobAccessQuery } from './application/queries/get-job-access.query';
+import { GetJobProfileQuery } from './application/queries/get-job-profile.query';
 import { GetJobSheetQuery } from './application/queries/get-job-sheet.query';
 import { GetJobTreeQuery } from './application/queries/get-job-tree.query';
 import { GetJobseekersQuery } from './application/queries/get-jobseekers.query';
@@ -37,6 +42,11 @@ import { MarketController } from './interface/market.controller';
     GetMarketFiltersQuery,
     GetJobTreeQuery,
     GetJobSheetQuery,
+    GetJobProfileQuery,
+    GetJobBridgesQuery,
+    GetMarketHistoryQuery,
+    GetHiringCompaniesQuery,
+    GetJobAccessQuery,
     GetJobseekersQuery,
     GetDailySnapshotQuery,
     GetDepartementsQuery,

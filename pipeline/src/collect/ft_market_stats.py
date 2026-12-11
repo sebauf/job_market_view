@@ -92,7 +92,11 @@ class MissingPublicationDateError(Exception):
 
 
 def request_body(departement: str, rome: str, nomenclature: str) -> dict:
-    """Corps d'un appel d'indicateur ; `codeTypeNomenclature` est obligatoire (400 sinon)."""
+    """Corps d'un appel d'indicateur ; `codeTypeNomenclature` est obligatoire (400 sinon).
+
+    Même forme pour l'API « Accès à l'emploi » (collect/job_access.py), qui
+    partage le catalogue d'indicateurs de Marché du travail.
+    """
     return {
         "codeTypeTerritoire": TERRITORY_TYPE,
         "codeTerritoire": departement,
@@ -142,8 +146,8 @@ def period_key(period: str) -> tuple[int, int]:
     return (int(year), int(quarter)) if year.isdigit() and quarter.isdigit() else (0, 0)
 
 
-def sync_couples(db: Database) -> int:
-    """Ajoute les couples métier × département vus dans `market_stats_daily` (sans toucher aux existants)."""
+def sync_couples(db: Database, collection: str = COLLECTION) -> int:
+    """Ajoute à `collection` les couples métier × département vus dans `market_stats_daily` (sans toucher aux existants)."""
     pipeline = [
         {"$match": {"level": LEVEL_ROME_DEPARTEMENT, "romeCode": {"$ne": UNKNOWN}, "departementCode": {"$ne": UNKNOWN}}},
         {"$group": {"_id": {"rome": "$romeCode", "departement": "$departementCode"}}},
@@ -164,19 +168,19 @@ def sync_couples(db: Database) -> int:
     ]
     if not writes:
         return 0
-    return db[COLLECTION].bulk_write(writes, ordered=False).upserted_count
+    return db[collection].bulk_write(writes, ordered=False).upserted_count
 
 
 def couple_id(departement: str, rome: str) -> str:
     return f"{departement}|{rome}"
 
 
-def couples_to_fetch(db: Database, version: str, limit: int) -> list[dict]:
+def couples_to_fetch(db: Database, version: str, limit: int, collection: str = COLLECTION) -> list[dict]:
     """Couples jamais lus ou lus pour une publication antérieure, les plus anciens d'abord."""
     if limit <= 0:
         return []  # `limit(0)` voudrait dire « sans limite » pour MongoDB
     cursor = (
-        db[COLLECTION]
+        db[collection]
         .find({"sourceVersion": {"$ne": version}}, {"departementCode": 1, "romeCode": 1})
         .sort([("fetchedAt", ASCENDING), ("_id", ASCENDING)])
         .limit(limit)

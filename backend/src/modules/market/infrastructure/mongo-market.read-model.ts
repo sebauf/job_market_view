@@ -12,6 +12,11 @@ import {
   ScanDates,
 } from '../application/ports/market.read-model';
 import { FtMarketCouple } from '../domain/ft-market';
+import { FtMarketCoupleSeries, FtMarketPoint } from '../domain/ft-market-history';
+import { HiringCompaniesCouple } from '../domain/hiring-companies';
+import { JobAccessCouple } from '../domain/job-access';
+import { JobSkills } from '../domain/job-bridges';
+import { JobProfileSnapshot, PROFILE_KINDS, ProfileItem, ProfileKind } from '../domain/job-profile';
 import { JobSheet } from '../domain/job-sheet';
 import { RomeOfferCount, RomeReferentialNode } from '../domain/job-tree';
 import { MarketScope } from '../domain/market-scope';
@@ -53,6 +58,9 @@ export class MongoMarketReadModel extends MarketReadModel {
   private readonly romeReferentialNodes: Collection;
   private readonly romeJobSheets: Collection<JobSheetDocument>;
   private readonly ftMarket: Collection;
+  private readonly hiringCompaniesCollection: Collection;
+  private readonly jobAccessCollection: Collection;
+  private readonly jobProfiles: Collection;
   private readonly cache: TtlCache;
 
   constructor(@Inject(MONGO_DB) db: Db, @Inject(CLOCK) clock: Clock) {
@@ -66,6 +74,13 @@ export class MongoMarketReadModel extends MarketReadModel {
     // Écrite par pipeline/src/collect/ft_market_stats.py ; un document par couple
     // métier × département, index `romeCode` créé par le pipeline.
     this.ftMarket = db.collection('ft_market_quarterly');
+    // Écrite par pipeline/src/collect/hiring_companies.py ; un document par couple métier × département.
+    this.hiringCompaniesCollection = db.collection('hiring_companies');
+    // Écrite par pipeline/src/collect/job_access.py ; un document par couple métier × département.
+    this.jobAccessCollection = db.collection('ft_job_access');
+    // Écrite par pipeline/src/aggregate/job_profiles.py ; un document par
+    // (jour, métier), index `romeCode` + `date` créé par le pipeline.
+    this.jobProfiles = db.collection('job_profiles_daily');
     this.cache = new TtlCache(MARKET_CACHE_TTL_MS, clock);
   }
 
@@ -188,6 +203,94 @@ export class MongoMarketReadModel extends MarketReadModel {
       return rows.filter((row) => typeof row.departementCode === 'string').map(toFtMarketCouple);
     });
   }
+
+  ftMarketSeries(romeCode: string): Promise<FtMarketCoupleSeries[]> {
+    return this.cache.get(`ftMarketSeries:${romeCode}`, async () => {
+      const rows = await this.ftMarket
+        .find({ romeCode }, { projection: { departementCode: 1, departementName: 1, series: 1 } })
+        .toArray();
+      return rows.filter((row) => typeof row.departementCode === 'string').map(toFtMarketSeries);
+    });
+  }
+
+  hiringCompanies(romeCode: string): Promise<HiringCompaniesCouple[]> {
+    return this.cache.get(`hiringCompanies:${romeCode}`, async () => {
+      const rows = await this.hiringCompaniesCollection
+        .find({ romeCode, status: 'ok' }, { projection: { departementCode: 1, departementName: 1, romeCode: 1, companies: 1, publishers: 1, openOffers: 1, fetchedAt: 1 } })
+        .toArray();
+      return rows
+        .filter((row) => typeof row.departementCode === 'string' && typeof row.companies === 'number' && row.fetchedAt instanceof Date)
+        .map((row) => ({
+          departementCode: row.departementCode as string,
+          departementName: textOf(row.departementName),
+          romeCode: String(row.romeCode),
+          companies: row.companies as number,
+          publishers: numberOf(row.publishers) ?? 0,
+          openOffers: numberOf(row.openOffers) ?? 0,
+          fetchedOn: (row.fetchedAt as Date).toISOString().slice(0, 10),
+        }));
+    });
+  }
+
+  jobAccess(romeCode: string): Promise<JobAccessCouple[]> {
+    return this.cache.get(`jobAccess:${romeCode}`, async () => {
+      const rows = await this.jobAccessCollection
+        .find({ romeCode, status: 'ok' }, { projection: { departementCode: 1, departementName: 1, romeCode: 1, latestPeriod: 1, latest: 1 } })
+        .toArray();
+      return rows.filter((row) => typeof row.departementCode === 'string').map(toJobAccessCouple);
+    });
+  }
+
+  latestJobProfile(romeCode: string): Promise<JobProfileSnapshot | null> {
+    return this.cache.get(`jobProfile:${romeCode}`, () => this.findJobProfile({ romeCode }));
+  }
+
+  jobProfileOnOrBefore(romeCode: string, day: string): Promise<JobProfileSnapshot | null> {
+    return this.cache.get(`jobProfile:${romeCode}:${day}`, () => this.findJobProfile({ romeCode, date: { $lte: day } }));
+  }
+
+  jobSkillsCatalog(): Promise<JobSkills[]> {
+    return this.cache.get('jobSkillsCatalog', async () => {
+      const rows = await this.romeJobSheets
+        .find({ detailsSeenAt: { $ne: null }, obsolete: { $ne: true } }, { projection: { label: 1, regulated: 1, keySkills: 1 } })
+        .toArray();
+      return rows.map((row) => ({
+        romeCode: String(row._id),
+        label: typeof row.label === 'string' ? row.label : String(row._id),
+        regulated: row.regulated === true,
+        skills: documentsOf(row.keySkills)
+          .map((item) => item.label)
+          .filter((label): label is string => typeof label === 'string'),
+      }));
+    });
+  }
+
+  private async findJobProfile(filter: Document): Promise<JobProfileSnapshot | null> {
+    const row = await this.jobProfiles.findOne(filter, { sort: { date: -1 } });
+    return row === null ? null : toJobProfile(row);
+  }
+}
+
+function toJobProfile(row: Document): JobProfileSnapshot {
+  const offersWith: Document = row.offersWith ?? {};
+  const items: Document = row.items ?? {};
+  const byKind = <T>(pick: (kind: ProfileKind) => T) =>
+    Object.fromEntries(PROFILE_KINDS.map((kind) => [kind, pick(kind)])) as Record<ProfileKind, T>;
+  return {
+    romeCode: String(row.romeCode),
+    date: String(row.date),
+    openOffers: numberOf(row.openOffers) ?? 0,
+    offersWith: byKind((kind) => numberOf(offersWith[kind]) ?? 0),
+    items: byKind((kind) => documentsOf(items[kind]).filter(isProfileItem).map(toProfileItem)),
+  };
+}
+
+function isProfileItem(item: Document): boolean {
+  return typeof item.key === 'string' && typeof item.label === 'string' && typeof item.offers === 'number';
+}
+
+function toProfileItem(item: Document): ProfileItem {
+  return { key: item.key as string, label: item.label as string, offers: item.offers as number, required: numberOf(item.required) ?? 0 };
 }
 
 function toFtMarketCouple(row: Document): FtMarketCouple {
@@ -201,6 +304,43 @@ function toFtMarketCouple(row: Document): FtMarketCouple {
     offersFt: numberOf(latest.offersFt),
     jobseekersAbc: numberOf(latest.jobseekersAbc),
     jobseekersA: numberOf(latest.jobseekersA),
+  };
+}
+
+function toFtMarketSeries(row: Document): FtMarketCoupleSeries {
+  return {
+    departementCode: row.departementCode as string,
+    departementName: textOf(row.departementName),
+    points: documentsOf(row.series)
+      .filter((point) => typeof point.period === 'string')
+      .map(
+        (point): FtMarketPoint => ({
+          period: point.period as string,
+          offersAll: numberOf(point.offersAll),
+          offersFt: numberOf(point.offersFt),
+          offersAll12m: numberOf(point.offersAll12m),
+          jobseekersAbc: numberOf(point.jobseekersAbc),
+          jobseekersA: numberOf(point.jobseekersA),
+        }),
+      ),
+  };
+}
+
+function toJobAccessCouple(row: Document): JobAccessCouple {
+  const durations: Document = row.latest?.durations ?? {};
+  return {
+    departementCode: row.departementCode as string,
+    departementName: textOf(row.departementName),
+    romeCode: String(row.romeCode),
+    period: textOf(row.latestPeriod),
+    durations: Object.entries(durations)
+      .filter(([, value]) => value !== null && typeof value === 'object')
+      .map(([code, value]: [string, Document]) => ({
+        code,
+        label: textOf(value.label),
+        count: numberOf(value.count),
+        rate: numberOf(value.rate),
+      })),
   };
 }
 

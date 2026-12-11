@@ -25,6 +25,13 @@ ROME_SCOPE = "api_rome-metiersv1 nomenclatureRome"
 # « Marché du travail » (vérifié sur l'API, décembre 2026 ; même règle
 # d'abonnement que ci-dessus).
 MARKET_SCOPE = "api_stats-offres-demandes-emploiv1 offresetdemandesemploi"
+# `api_labonneboitev2` + `search` + `office` : les trois scopes « Obligatoire »
+# du schéma de sécurité de l'API La Bonne Boite v2 (spécification OpenAPI
+# 2.27.3, panneau « Security »).
+HIRING_COMPANIES_SCOPE = "api_labonneboitev2 search office"
+# `api_stats-perspectives-retour-emploiv1` + `retouremploi` : API « Accès à
+# l'emploi des demandeurs d'emploi » (spécification OpenAPI 1.1, `security`).
+JOB_ACCESS_SCOPE = "api_stats-perspectives-retour-emploiv1 retouremploi"
 # Marge avant expiration : un jeton qui expire entre l'envoi et la réception
 # d'un appel coûterait un 401 et une reprise.
 TOKEN_REFRESH_MARGIN_SECONDS = 60

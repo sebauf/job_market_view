@@ -45,6 +45,17 @@ export type JobSheet = Schemas['JobSheetResponse'];
 export type JobSheetResult = Schemas['JobSheetResultResponse'];
 export type JobseekersBreakdown = Schemas['JobseekersBreakdownResponse'];
 export type JobseekersFigures = Schemas['JobseekersFiguresResponse'];
+export type JobProfile = Schemas['JobProfileResponse'];
+export type JobBridges = Schemas['JobBridgesResponse'];
+export type Bridge = Schemas['BridgeResponse'];
+export type MarketHistory = Schemas['MarketHistoryResponse'];
+export type MarketHistoryPoint = Schemas['MarketHistoryPointResponse'];
+export type HiringCompanies = Schemas['HiringCompaniesResponse'];
+export type HiringCompaniesDepartement = Schemas['HiringCompaniesDepartementResponse'];
+export type JobAccess = Schemas['JobAccessResponse'];
+export type JobAccessDepartement = Schemas['JobAccessDepartementResponse'];
+export type ProfileKind = Schemas['ProfileKindResponse'];
+export type ProfileItem = Schemas['ProfileItemResponse'];
 export type DailyFigures = Schemas['DailyFiguresResponse'];
 export type DailySnapshot = Schemas['DailySnapshotResponse'];
 export type DepartementBreakdown = Schemas['DepartementBreakdownResponse'];
@@ -160,6 +171,31 @@ export function getJobSheet(rome: string): Promise<JobSheetResult> {
 /** Offres et demandeurs d'emploi d'un métier par département, dernier trimestre publié par France Travail. */
 export function getJobseekers(rome: string): Promise<JobseekersBreakdown> {
   return request(`/market/jobseekers${query({ rome })}`);
+}
+
+/** Ce que demandent les offres ouvertes d'un métier : compétences, qualités, permis, langues, expérience, horaires. */
+export function getJobProfile(rome: string): Promise<JobProfile> {
+  return request(`/market/job-profile${query({ rome })}`);
+}
+
+/** Passerelles de reconversion d'un métier, chiffres de la France ou d'un département. */
+export function getJobBridges(rome: string, departement: string | null = null): Promise<JobBridges> {
+  return request(`/market/job-bridges${query({ rome, departement })}`);
+}
+
+/** Le marché du métier depuis 2021 selon France Travail ; France (départements collectés) si `departement` est nul. */
+export function getMarketHistory(rome: string, departement: string | null = null): Promise<MarketHistory> {
+  return request(`/market/history${query({ rome, departement })}`);
+}
+
+/** Le marché caché du métier : entreprises susceptibles de recruter (La Bonne Boite) par département. */
+export function getHiringCompanies(rome: string): Promise<HiringCompanies> {
+  return request(`/market/hiring-companies${query({ rome })}`);
+}
+
+/** Chances de retour à l'emploi des demandeurs qui recherchent ce métier, par département. */
+export function getJobAccess(rome: string): Promise<JobAccess> {
+  return request(`/market/job-access${query({ rome })}`);
 }
 
 /** Périmètre de la photographie quotidienne : métier, département, les deux ou aucun. */

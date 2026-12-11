@@ -59,6 +59,22 @@ Horaires et délais :
   nuit, **indépendamment** du balayage : un seul appel à l'API ROME, sur son
   propre jeton et son propre débit ; un échec laisse en place la copie de la
   veille. 10 min de délai : quelques secondes attendues.
+- le profil des offres par métier (`job_profiles` : compétences, qualités,
+  permis, langues, horaires, expérience demandés) suit les statistiques,
+  **même en cas d'échec** (`all_done`), pour la même raison qu'elles : une
+  photographie manquée ne se rattrape pas. Après `market_stats` plutôt qu'en
+  parallèle : deux lectures complètes du stock à la fois chargeraient Mongo
+  sans rien faire gagner. 30 min de délai : une lecture du stock ouvert.
+- les entreprises susceptibles de recruter (`hiring_companies` : La Bonne
+  Boite, par métier et département) suivent le profil des offres, **même en
+  cas d'échec** (`all_done`) : elles relisent elles aussi le stock ouvert
+  (employeurs distincts), une lecture à la fois. Jeton et débit propres
+  (2 appels/s) ; 3 000 couples par nuit au plus, ~31 min : 1 h de délai.
+- l'accès à l'emploi des demandeurs (`job_access` : API Accès à l'emploi,
+  taux de retour à l'emploi à 6 mois par métier recherché et département)
+  suit les statistiques (`all_done`), comme `ft_market_stats` dont il reprend
+  les couples et la relecture par publication. Jeton propre ; 12 000 couples
+  par nuit au plus, ~25 min : 1 h de délai.
 """
 import os
 from datetime import timedelta
@@ -127,7 +143,10 @@ with DAG(
         "France Travail : balayage complet des offres -> offers, normalisation, "
         "statistiques quotidiennes par métier et département, purge de offers_raw > 14 jours, "
         "référentiel ROME -> rome_referential, fiches métiers ROME -> rome_job_sheets, "
-        "offres et demandeurs France Travail par métier et département -> ft_market_quarterly"
+        "offres et demandeurs France Travail par métier et département -> ft_market_quarterly, "
+        "profil des offres par métier -> job_profiles_daily, "
+        "entreprises susceptibles de recruter (La Bonne Boite) -> hiring_companies, "
+        "accès à l'emploi des demandeurs par métier et département -> ft_job_access"
     ),
     default_args={"owner": "job_market_view", "retries": 1, "retry_delay": timedelta(minutes=30)},
     schedule="30 2 * * *",
@@ -154,7 +173,17 @@ with DAG(
     ft_market_stats = pipeline_task(
         "ft_market_stats", "src.collect.ft_market_stats", timedelta(hours=2), trigger_rule=TriggerRule.ALL_DONE
     )
-    full_scan >> normalize >> market_stats >> ft_market_stats
+    job_profiles = pipeline_task(
+        "job_profiles", "src.aggregate.job_profiles", timedelta(minutes=30), trigger_rule=TriggerRule.ALL_DONE
+    )
+    hiring_companies = pipeline_task(
+        "hiring_companies", "src.collect.hiring_companies", timedelta(hours=1), trigger_rule=TriggerRule.ALL_DONE
+    )
+    job_access = pipeline_task(
+        "job_access", "src.collect.job_access", timedelta(hours=1), trigger_rule=TriggerRule.ALL_DONE
+    )
+    full_scan >> normalize >> market_stats >> [ft_market_stats, job_profiles, job_access]
+    job_profiles >> hiring_companies
     full_scan >> purge_raw
     # Après le référentiel, jamais en même temps : l'API ROME limite à 1 appel/s
     # par application, deux clients en parallèle se gêneraient (429).

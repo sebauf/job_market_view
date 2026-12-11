@@ -4,8 +4,13 @@ import { ContractBars } from '@/components/ContractBars';
 import { DailyFiguresGrid } from '@/components/DailyFigures';
 import { DailyTrendChart } from '@/components/DailyTrendChart';
 import { DepartementList } from '@/components/DepartementList';
+import { HiringCompaniesSection } from '@/components/HiringCompaniesSection';
+import { JobAccessSection } from '@/components/JobAccessSection';
+import { JobBridgesSection } from '@/components/JobBridgesSection';
+import { JobProfileSection } from '@/components/JobProfileSection';
 import { JobSheetSection } from '@/components/JobSheetSection';
 import { JobseekersSection } from '@/components/JobseekersSection';
+import { MarketHistoryChart } from '@/components/MarketHistoryChart';
 import { RegionList } from '@/components/RegionList';
 import { SalaryTrendChart } from '@/components/SalaryTrendChart';
 import { salaryText, sampleText } from '@/components/SalaryValue';
@@ -16,8 +21,13 @@ import {
   getDailyHistory,
   getDailySnapshot,
   getDepartements,
+  getJobBridges,
+  getJobProfile,
   getJobSheet,
   getJobseekers,
+  getMarketHistory,
+  getHiringCompanies,
+  getJobAccess,
   getOverview,
   getRegions,
   getSalaryTrend,
@@ -27,14 +37,16 @@ import { parseRome } from '@/lib/search-params';
 
 /**
  * Fiche d'un métier ROME : volume, salaire, ce qu'est le métier (ROME 4.0),
+ * ce que demandent ses offres, métiers proches (passerelles),
  * contrats, régions, photographie du jour et évolution, offres et demandeurs
- * selon France Travail, puis détail par département.
+ * selon France Travail et leur évolution depuis 2021, marché caché (La
+ * Bonne Boite), chances de retour à l'emploi, puis détail par département.
  */
 export default async function JobPage({ params }: { params: Promise<{ rome: string }> }) {
   const rome = parseRome((await params).rome);
   if (rome === null) notFound();
 
-  const [overview, trend, regions, daily, history, departements, jobSheet, jobseekers] = await Promise.all([
+  const [overview, trend, regions, daily, history, departements, jobSheet, jobseekers, profile, bridges, marketHistory, hiring, jobAccess] = await Promise.all([
     getOverview({ rome }),
     getSalaryTrend({ rome }),
     getRegions({ rome }),
@@ -43,6 +55,11 @@ export default async function JobPage({ params }: { params: Promise<{ rome: stri
     getDepartements({ rome }),
     getJobSheet(rome),
     getJobseekers(rome),
+    getJobProfile(rome),
+    getJobBridges(rome),
+    getMarketHistory(rome),
+    getHiringCompanies(rome),
+    getJobAccess(rome),
   ]);
   const days = overview.recentWindowDays;
 
@@ -68,6 +85,20 @@ export default async function JobPage({ params }: { params: Promise<{ rome: stri
           <JobSheetSection sheet={jobSheet.sheet} />
         </Section>
       )}
+
+      <Section
+        title="Ce que demandent les offres"
+        subtitle="Compétences, qualités, permis, langues, expérience et horaires cités par les offres ouvertes"
+      >
+        <JobProfileSection profile={profile} />
+      </Section>
+
+      <Section
+        title="Et si je changeais de métier ?"
+        subtitle="Métiers proches par les compétences, avec leurs offres, leur salaire et leurs demandeurs par offre"
+      >
+        <JobBridgesSection bridges={bridges} href={(code) => `/jobs/${code}`} />
+      </Section>
 
       <Section title="Évolution du salaire médian" subtitle="Brut annuel équivalent temps plein, par mois de publication">
         <SalaryTrendChart points={trend.points} />
@@ -100,6 +131,18 @@ export default async function JobPage({ params }: { params: Promise<{ rome: stri
         subtitle="Selon France Travail, au dernier trimestre publié : combien de demandeurs pour une offre, par département"
       >
         <JobseekersSection breakdown={jobseekers} />
+      </Section>
+
+      <Section title="Le marché depuis 2021" subtitle="Selon France Travail : offres et demandeurs d’emploi, trimestre par trimestre">
+        <MarketHistoryChart history={marketHistory} scopeLabel="Somme des départements où nos offres ont vu ce métier" />
+      </Section>
+
+      <Section title="Le marché caché" subtitle="Entreprises susceptibles de recruter sans forcément publier d’offre, selon La Bonne Boite">
+        <HiringCompaniesSection view={hiring} />
+      </Section>
+
+      <Section title="Chances de retour à l’emploi" subtitle="Demandeurs d’emploi de ce métier revenus à l’emploi dans les 6 mois, selon France Travail">
+        <JobAccessSection view={jobAccess} />
       </Section>
 
       <Section title="Par département" subtitle="Offres ouvertes ; touchez un département pour ce métier sur place">

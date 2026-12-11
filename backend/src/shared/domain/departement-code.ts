@@ -19,6 +19,12 @@ export class DepartementCode {
     if (!DepartementCode.PATTERN.test(value)) throw new InvalidDepartementCode(raw);
     return new DepartementCode(value);
   }
+
+  /** Paramètre facultatif : `null` s'il est absent ou vide, sinon validé comme `create`. */
+  static optional(raw: unknown): DepartementCode | null {
+    const blank = raw === undefined || raw === null || (typeof raw === 'string' && raw.trim() === '');
+    return blank ? null : DepartementCode.create(raw);
+  }
 }
 
 export class InvalidDepartementCode extends InvalidInputError {
