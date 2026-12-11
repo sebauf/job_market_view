@@ -3,9 +3,10 @@ import { notFound } from 'next/navigation';
 import { DailyFiguresGrid } from '@/components/DailyFigures';
 import { DailyJobList } from '@/components/DailyJobList';
 import { DailyTrendChart } from '@/components/DailyTrendChart';
+import { JobBridgesSection } from '@/components/JobBridgesSection';
 import { Section } from '@/components/Section';
 import { SourceNote } from '@/components/SourceNote';
-import { getDailyHistory, getDailyJobs, getDailySnapshot } from '@/lib/api';
+import { getDailyHistory, getDailyJobs, getDailySnapshot, getJobBridges } from '@/lib/api';
 import { formatCount, formatDay } from '@/lib/format';
 import { parseDepartement, parseRome, type RawSearchParams } from '@/lib/search-params';
 
@@ -15,7 +16,8 @@ const DEPARTEMENT_TOP_JOBS = 30;
 /**
  * Fiche d'un département : chiffres du jour, évolution, métiers qui y
  * recrutent. Avec `?rome=`, la même fiche pour un seul métier (croisement
- * métier × département), sans la liste des métiers.
+ * métier × département), sans la liste des métiers mais avec les métiers
+ * proches (passerelles) chiffrés dans le département.
  */
 export default async function DepartementPage({
   params,
@@ -28,10 +30,11 @@ export default async function DepartementPage({
   if (departement === null) notFound();
   const rome = parseRome((await searchParams).rome);
 
-  const [snapshot, history, jobs] = await Promise.all([
+  const [snapshot, history, jobs, bridges] = await Promise.all([
     getDailySnapshot({ rome, departement }),
     getDailyHistory({ rome, departement }),
     rome === null ? getDailyJobs({ departement, limit: DEPARTEMENT_TOP_JOBS }) : Promise.resolve(null),
+    rome !== null ? getJobBridges(rome, departement) : Promise.resolve(null),
   ]);
   const name = snapshot.departementName ?? `Département ${departement}`;
 
@@ -70,6 +73,15 @@ export default async function DepartementPage({
       <Section title="Évolution jour par jour" subtitle={`${history.days} derniers jours de collecte`}>
         <DailyTrendChart points={history.points} />
       </Section>
+
+      {bridges && (
+        <Section
+          title="Et si je changeais de métier ?"
+          subtitle="Métiers proches par les compétences, chiffres du département"
+        >
+          <JobBridgesSection bridges={bridges} href={(code) => `/departements/${departement}?rome=${code}`} />
+        </Section>
+      )}
 
       {jobs && (
         <Section

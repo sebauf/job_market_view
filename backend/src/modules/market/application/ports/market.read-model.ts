@@ -1,4 +1,5 @@
 import { FtMarketCouple } from '../../domain/ft-market';
+import { JobSkills } from '../../domain/job-bridges';
 import { JobProfileSnapshot } from '../../domain/job-profile';
 import { JobSheet } from '../../domain/job-sheet';
 import { RomeOfferCount, RomeReferentialNode } from '../../domain/job-tree';
@@ -75,4 +76,6 @@ export abstract class MarketReadModel {
   abstract latestJobProfile(romeCode: string): Promise<JobProfileSnapshot | null>;
   /** Photographie la plus récente datée au plus du jour `day` (`AAAA-MM-JJ`) ; `null` si aucune. */
   abstract jobProfileOnOrBefore(romeCode: string, day: string): Promise<JobProfileSnapshot | null>;
+  /** Compétences principales de toutes les fiches ROME déjà détaillées par le pipeline. */
+  abstract jobSkillsCatalog(): Promise<JobSkills[]>;
 }

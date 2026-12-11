@@ -46,6 +46,8 @@ export type JobSheetResult = Schemas['JobSheetResultResponse'];
 export type JobseekersBreakdown = Schemas['JobseekersBreakdownResponse'];
 export type JobseekersFigures = Schemas['JobseekersFiguresResponse'];
 export type JobProfile = Schemas['JobProfileResponse'];
+export type JobBridges = Schemas['JobBridgesResponse'];
+export type Bridge = Schemas['BridgeResponse'];
 export type ProfileKind = Schemas['ProfileKindResponse'];
 export type ProfileItem = Schemas['ProfileItemResponse'];
 export type DailyFigures = Schemas['DailyFiguresResponse'];
@@ -168,6 +170,11 @@ export function getJobseekers(rome: string): Promise<JobseekersBreakdown> {
 /** Ce que demandent les offres ouvertes d'un métier : compétences, qualités, permis, langues, expérience, horaires. */
 export function getJobProfile(rome: string): Promise<JobProfile> {
   return request(`/market/job-profile${query({ rome })}`);
+}
+
+/** Passerelles de reconversion d'un métier, chiffres de la France ou d'un département. */
+export function getJobBridges(rome: string, departement: string | null = null): Promise<JobBridges> {
+  return request(`/market/job-bridges${query({ rome, departement })}`);
 }
 
 /** Périmètre de la photographie quotidienne : métier, département, les deux ou aucun. */

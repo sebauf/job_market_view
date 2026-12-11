@@ -389,3 +389,60 @@ export class JobProfileResponse {
   @ApiProperty({ type: [String], description: 'Compétences principales de la fiche ROME absentes des plus citées par les offres' })
   referentialNotCited!: string[];
 }
+
+export class JobFiguresResponse {
+  @ApiProperty({ description: 'Offres ouvertes à la dernière photographie', example: 1200 })
+  openOffers!: number;
+
+  @ApiProperty({ type: Number, nullable: true, description: 'Salaire médian brut annuel ; null sous 30 offres', example: 42000 })
+  salaryMedian!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true, description: 'Demandeurs A, B, C par offre (dernier trimestre) ; null sous 30 offres', example: 0.8 })
+  jobseekersPerOffer!: number | null;
+}
+
+export class BridgeResponse extends JobFiguresResponse {
+  @ApiProperty({ example: 'M1806' })
+  romeCode!: string;
+
+  @ApiProperty({ example: 'Conseil et maîtrise d’ouvrage en systèmes d’information' })
+  label!: string;
+
+  @ApiProperty({ description: 'Accès réglementé : diplôme ou autorisation exigés' })
+  regulated!: boolean;
+
+  @ApiProperty({ description: 'Compétences partagées ÷ compétences des deux fiches (0 à 1)', example: 0.4 })
+  similarity!: number;
+
+  @ApiProperty({ type: [String] })
+  sharedSkills!: string[];
+
+  @ApiProperty({ type: Number, nullable: true, description: 'Salaire médian de la passerelle moins celui du métier', example: 3000 })
+  salaryGap!: number | null;
+}
+
+export class JobBridgesResponse {
+  @ApiProperty({ example: 'M1805' })
+  romeCode!: string;
+
+  @ApiProperty({ type: String, nullable: true, example: '69' })
+  departementCode!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: '2026-12-11', description: 'Jour de la photographie des offres' })
+  date!: string | null;
+
+  @ApiProperty({ description: 'Faux tant que la fiche ROME du métier n’est pas détaillée' })
+  detailed!: boolean;
+
+  @ApiProperty({ type: JobFiguresResponse })
+  source!: JobFiguresResponse;
+
+  @ApiProperty({ example: 3 })
+  minSharedSkills!: number;
+
+  @ApiProperty({ example: 0.15 })
+  minSimilarity!: number;
+
+  @ApiProperty({ type: [BridgeResponse] })
+  bridges!: BridgeResponse[];
+}

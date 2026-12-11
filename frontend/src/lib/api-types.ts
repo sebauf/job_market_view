@@ -245,6 +245,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/market/job-bridges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Passerelles de reconversion : métiers dont la fiche ROME partage le plus de compétences, avec leurs offres, salaire et demandeurs par offre */
+        get: operations["MarketController_getJobBridges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/market/daily/snapshot": {
         parameters: {
             query?: never;
@@ -803,6 +820,76 @@ export interface components {
             /** @description Compétences principales de la fiche ROME absentes des plus citées par les offres */
             referentialNotCited: string[];
         };
+        JobFiguresResponse: {
+            /**
+             * @description Offres ouvertes à la dernière photographie
+             * @example 1200
+             */
+            openOffers: number;
+            /**
+             * @description Salaire médian brut annuel ; null sous 30 offres
+             * @example 42000
+             */
+            salaryMedian: number | null;
+            /**
+             * @description Demandeurs A, B, C par offre (dernier trimestre) ; null sous 30 offres
+             * @example 0.8
+             */
+            jobseekersPerOffer: number | null;
+        };
+        BridgeResponse: {
+            /**
+             * @description Offres ouvertes à la dernière photographie
+             * @example 1200
+             */
+            openOffers: number;
+            /**
+             * @description Salaire médian brut annuel ; null sous 30 offres
+             * @example 42000
+             */
+            salaryMedian: number | null;
+            /**
+             * @description Demandeurs A, B, C par offre (dernier trimestre) ; null sous 30 offres
+             * @example 0.8
+             */
+            jobseekersPerOffer: number | null;
+            /** @example M1806 */
+            romeCode: string;
+            /** @example Conseil et maîtrise d’ouvrage en systèmes d’information */
+            label: string;
+            /** @description Accès réglementé : diplôme ou autorisation exigés */
+            regulated: boolean;
+            /**
+             * @description Compétences partagées ÷ compétences des deux fiches (0 à 1)
+             * @example 0.4
+             */
+            similarity: number;
+            sharedSkills: string[];
+            /**
+             * @description Salaire médian de la passerelle moins celui du métier
+             * @example 3000
+             */
+            salaryGap: number | null;
+        };
+        JobBridgesResponse: {
+            /** @example M1805 */
+            romeCode: string;
+            /** @example 69 */
+            departementCode: string | null;
+            /**
+             * @description Jour de la photographie des offres
+             * @example 2026-12-11
+             */
+            date: string | null;
+            /** @description Faux tant que la fiche ROME du métier n’est pas détaillée */
+            detailed: boolean;
+            source: components["schemas"]["JobFiguresResponse"];
+            /** @example 3 */
+            minSharedSkills: number;
+            /** @example 0.15 */
+            minSimilarity: number;
+            bridges: components["schemas"]["BridgeResponse"][];
+        };
         AgeDistributionResponse: {
             /**
              * @description Effectif de la distribution
@@ -1304,6 +1391,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobProfileResponse"];
+                };
+            };
+        };
+    };
+    MarketController_getJobBridges: {
+        parameters: {
+            query: {
+                /** @description Code métier ROME */
+                rome: string;
+                /** @description Code de département INSEE : chiffres du département plutôt que de la France */
+                departement?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobBridgesResponse"];
                 };
             };
         };

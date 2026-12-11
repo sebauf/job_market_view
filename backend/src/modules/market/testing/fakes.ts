@@ -7,6 +7,7 @@ import {
   ScanDates,
 } from '../application/ports/market.read-model';
 import { FtMarketCouple } from '../domain/ft-market';
+import { JobSkills } from '../domain/job-bridges';
 import { JobProfileSnapshot } from '../domain/job-profile';
 import { JobSheet } from '../domain/job-sheet';
 import { RomeOfferCount, RomeReferentialNode } from '../domain/job-tree';
@@ -197,6 +198,12 @@ export class FakeMarketReadModel extends MarketReadModel {
 
   async jobProfileOnOrBefore(romeCode: string, day: string): Promise<JobProfileSnapshot | null> {
     return this.profilesOf(romeCode).filter((profile) => profile.date <= day).at(-1) ?? null;
+  }
+
+  async jobSkillsCatalog(): Promise<JobSkills[]> {
+    return this.data.jobSheets
+      .filter((sheet) => sheet.detailsSeenAt !== null)
+      .map((sheet) => ({ romeCode: sheet.code, label: sheet.label, regulated: sheet.regulated, skills: sheet.keySkills.map((skill) => skill.label) }));
   }
 
   private profilesOf(romeCode: string): JobProfileSnapshot[] {

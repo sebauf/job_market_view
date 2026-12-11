@@ -2,6 +2,7 @@ import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { CLOCK } from 'src/shared/infrastructure/clock/clock';
 import { authAs, closeApp, createTestApp, jsonOf } from 'src/testing/http';
 import { MarketReadModel } from '../application/ports/market.read-model';
+import { GetJobBridgesQuery } from '../application/queries/get-job-bridges.query';
 import { GetJobProfileQuery } from '../application/queries/get-job-profile.query';
 import { GetJobSheetQuery } from '../application/queries/get-job-sheet.query';
 import { GetJobTreeQuery } from '../application/queries/get-job-tree.query';
@@ -11,7 +12,9 @@ import { GetMarketOverviewQuery } from '../application/queries/get-market-overvi
 import { GetRegionsQuery } from '../application/queries/get-regions.query';
 import { GetSalaryTrendQuery } from '../application/queries/get-salary-trend.query';
 import { GetTopJobsQuery } from '../application/queries/get-top-jobs.query';
+import { FakeDailyStatsReadModel } from '../testing/daily-stats.fakes';
 import { FakeMarketReadModel } from '../testing/fakes';
+import { DailyStatsReadModel } from '../application/ports/daily-stats.read-model';
 import { MarketController } from './market.controller';
 
 describe('Market — API', () => {
@@ -30,6 +33,8 @@ describe('Market — API', () => {
         GetJobSheetQuery,
         GetJobseekersQuery,
         GetJobProfileQuery,
+        GetJobBridgesQuery,
+        { provide: DailyStatsReadModel, useValue: new FakeDailyStatsReadModel() },
         { provide: CLOCK, useValue: () => new Date('2026-12-09T12:00:00Z') },
         { provide: MarketReadModel, useValue: new FakeMarketReadModel() },
       ],
@@ -38,7 +43,7 @@ describe('Market — API', () => {
 
   afterEach(() => closeApp(app));
 
-  it.each(['overview', 'jobs', 'salary-trend', 'regions', 'filters', 'job-tree', 'job-sheet?rome=M1805', 'jobseekers?rome=M1805', 'job-profile?rome=M1805'])('exige un jeton sur /market/%s', async (path) => {
+  it.each(['overview', 'jobs', 'salary-trend', 'regions', 'filters', 'job-tree', 'job-sheet?rome=M1805', 'jobseekers?rome=M1805', 'job-profile?rome=M1805', 'job-bridges?rome=M1805'])('exige un jeton sur /market/%s', async (path) => {
     expect((await app.inject({ method: 'GET', url: `/api/v1/market/${path}` })).statusCode).toBe(401);
   });
 
@@ -122,5 +127,16 @@ describe('Market — API', () => {
     const body = jsonOf<{ romeCode: string; date: string; kinds: { kind: string; items: { label: string }[] }[] }>(response);
     expect(body).toMatchObject({ romeCode: 'M1805', date: '2026-12-11' });
     expect(body.kinds[0]).toMatchObject({ kind: 'skills', items: [{ label: 'Concevoir une application web' }, { label: 'Rédiger des tests' }] });
+  });
+
+  it('renvoie les passerelles d’un métier', async () => {
+    const response = await app.inject({ method: 'GET', url: '/api/v1/market/job-bridges?rome=M1805&departement=69', headers: authAs() });
+
+    expect(response.statusCode).toBe(200);
+    expect(jsonOf<{ romeCode: string; departementCode: string; detailed: boolean }>(response)).toMatchObject({
+      romeCode: 'M1805',
+      departementCode: '69',
+      detailed: true,
+    });
   });
 });

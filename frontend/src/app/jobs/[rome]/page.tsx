@@ -4,6 +4,7 @@ import { ContractBars } from '@/components/ContractBars';
 import { DailyFiguresGrid } from '@/components/DailyFigures';
 import { DailyTrendChart } from '@/components/DailyTrendChart';
 import { DepartementList } from '@/components/DepartementList';
+import { JobBridgesSection } from '@/components/JobBridgesSection';
 import { JobProfileSection } from '@/components/JobProfileSection';
 import { JobSheetSection } from '@/components/JobSheetSection';
 import { JobseekersSection } from '@/components/JobseekersSection';
@@ -17,6 +18,7 @@ import {
   getDailyHistory,
   getDailySnapshot,
   getDepartements,
+  getJobBridges,
   getJobProfile,
   getJobSheet,
   getJobseekers,
@@ -29,7 +31,7 @@ import { parseRome } from '@/lib/search-params';
 
 /**
  * Fiche d'un métier ROME : volume, salaire, ce qu'est le métier (ROME 4.0),
- * ce que demandent ses offres,
+ * ce que demandent ses offres, métiers proches (passerelles),
  * contrats, régions, photographie du jour et évolution, offres et demandeurs
  * selon France Travail, puis détail par département.
  */
@@ -37,7 +39,7 @@ export default async function JobPage({ params }: { params: Promise<{ rome: stri
   const rome = parseRome((await params).rome);
   if (rome === null) notFound();
 
-  const [overview, trend, regions, daily, history, departements, jobSheet, jobseekers, profile] = await Promise.all([
+  const [overview, trend, regions, daily, history, departements, jobSheet, jobseekers, profile, bridges] = await Promise.all([
     getOverview({ rome }),
     getSalaryTrend({ rome }),
     getRegions({ rome }),
@@ -47,6 +49,7 @@ export default async function JobPage({ params }: { params: Promise<{ rome: stri
     getJobSheet(rome),
     getJobseekers(rome),
     getJobProfile(rome),
+    getJobBridges(rome),
   ]);
   const days = overview.recentWindowDays;
 
@@ -78,6 +81,13 @@ export default async function JobPage({ params }: { params: Promise<{ rome: stri
         subtitle="Compétences, qualités, permis, langues, expérience et horaires cités par les offres ouvertes"
       >
         <JobProfileSection profile={profile} />
+      </Section>
+
+      <Section
+        title="Et si je changeais de métier ?"
+        subtitle="Métiers proches par les compétences, avec leurs offres, leur salaire et leurs demandeurs par offre"
+      >
+        <JobBridgesSection bridges={bridges} href={(code) => `/jobs/${code}`} />
       </Section>
 
       <Section title="Évolution du salaire médian" subtitle="Brut annuel équivalent temps plein, par mois de publication">

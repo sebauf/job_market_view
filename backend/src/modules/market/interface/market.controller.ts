@@ -1,5 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { GetJobBridgesQuery } from '../application/queries/get-job-bridges.query';
 import { GetJobProfileQuery } from '../application/queries/get-job-profile.query';
 import { GetJobSheetQuery } from '../application/queries/get-job-sheet.query';
 import { GetJobTreeQuery } from '../application/queries/get-job-tree.query';
@@ -9,8 +10,9 @@ import { GetMarketOverviewQuery } from '../application/queries/get-market-overvi
 import { GetRegionsQuery } from '../application/queries/get-regions.query';
 import { GetSalaryTrendQuery } from '../application/queries/get-salary-trend.query';
 import { GetTopJobsQuery } from '../application/queries/get-top-jobs.query';
-import { JobSheetQueryDto, MarketScopeQueryDto, RegionsQueryDto, TopJobsQueryDto } from './dto/market.query';
+import { JobBridgesQueryDto, JobSheetQueryDto, MarketScopeQueryDto, RegionsQueryDto, TopJobsQueryDto } from './dto/market.query';
 import {
+  JobBridgesResponse,
   JobProfileResponse,
   JobSheetResultResponse,
   JobseekersBreakdownResponse,
@@ -36,6 +38,7 @@ export class MarketController {
     private readonly jobSheet: GetJobSheetQuery,
     private readonly jobseekers: GetJobseekersQuery,
     private readonly jobProfile: GetJobProfileQuery,
+    private readonly jobBridges: GetJobBridgesQuery,
   ) {}
 
   @Get('overview')
@@ -106,5 +109,15 @@ export class MarketController {
   @ApiResponse({ status: 200, type: JobProfileResponse })
   getJobProfile(@Query() query: JobSheetQueryDto): Promise<JobProfileResponse> {
     return this.jobProfile.execute(query);
+  }
+
+  @Get('job-bridges')
+  @ApiOperation({
+    summary:
+      'Passerelles de reconversion : métiers dont la fiche ROME partage le plus de compétences, avec leurs offres, salaire et demandeurs par offre',
+  })
+  @ApiResponse({ status: 200, type: JobBridgesResponse })
+  getJobBridges(@Query() query: JobBridgesQueryDto): Promise<JobBridgesResponse> {
+    return this.jobBridges.execute(query);
   }
 }

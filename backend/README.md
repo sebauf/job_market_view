@@ -29,6 +29,7 @@ npm test                           # Jest — domaine, queries, API HTTP, sans b
 | `GET /market/filters` | régions, contrats et paliers de salaire proposés dans les filtres, date des données |
 | `GET /market/job-tree` | arbre grands domaines > domaines > métiers des offres ouvertes, avec effectifs (filtre par métier) |
 | `GET /market/job-profile?rome=` | ce que demandent les offres ouvertes d'un métier (compétences, qualités, permis, langues, expérience, horaires) : 10 éléments par genre en part des offres, part exigée, tendance en points sur 90 jours (au moins 28 jours de recul), éléments en hausse d'au moins 3 points, compétences de la fiche ROME absentes des offres ; rien sous 30 offres ouvertes (`domain/job-profile.ts`) |
+| `GET /market/job-bridges?rome&departement` | passerelles de reconversion : jusqu'à 8 métiers dont la fiche ROME partage au moins 3 compétences principales (indice de Jaccard ≥ 0,15, `domain/job-bridges.ts` ; l'API ROME refuse ses « métiers proches »), avec offres ouvertes, salaire médian et écart, demandeurs par offre, en France ou dans le département |
 | `GET /market/jobseekers?rome=` | offres du trimestre, demandeurs A, B, C et demandeurs par offre, par département, au dernier trimestre publié par France Travail (ratio masqué sous 30 offres) |
 | `GET /market/job-sheet?rome=` | fiche ROME 4.0 du métier : définition, accès, compétences, contextes de travail ; `sheet: null` si le référentiel ne l'a pas |
 | `GET /health/live`, `/health/ready` | sondes Kubernetes (publiques) |

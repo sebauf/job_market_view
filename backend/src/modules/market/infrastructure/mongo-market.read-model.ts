@@ -12,6 +12,7 @@ import {
   ScanDates,
 } from '../application/ports/market.read-model';
 import { FtMarketCouple } from '../domain/ft-market';
+import { JobSkills } from '../domain/job-bridges';
 import { JobProfileSnapshot, PROFILE_KINDS, ProfileItem, ProfileKind } from '../domain/job-profile';
 import { JobSheet } from '../domain/job-sheet';
 import { RomeOfferCount, RomeReferentialNode } from '../domain/job-tree';
@@ -200,6 +201,22 @@ export class MongoMarketReadModel extends MarketReadModel {
 
   jobProfileOnOrBefore(romeCode: string, day: string): Promise<JobProfileSnapshot | null> {
     return this.cache.get(`jobProfile:${romeCode}:${day}`, () => this.findJobProfile({ romeCode, date: { $lte: day } }));
+  }
+
+  jobSkillsCatalog(): Promise<JobSkills[]> {
+    return this.cache.get('jobSkillsCatalog', async () => {
+      const rows = await this.romeJobSheets
+        .find({ detailsSeenAt: { $ne: null }, obsolete: { $ne: true } }, { projection: { label: 1, regulated: 1, keySkills: 1 } })
+        .toArray();
+      return rows.map((row) => ({
+        romeCode: String(row._id),
+        label: typeof row.label === 'string' ? row.label : String(row._id),
+        regulated: row.regulated === true,
+        skills: documentsOf(row.keySkills)
+          .map((item) => item.label)
+          .filter((label): label is string => typeof label === 'string'),
+      }));
+    });
   }
 
   private async findJobProfile(filter: Document): Promise<JobProfileSnapshot | null> {
