@@ -11,12 +11,14 @@ const DEFAULT_PORT = 3001;
 const MIN_SECRET_LENGTH = 32;
 
 /**
- * Modèle par défaut de la recherche en langage naturel : Ministral 3 3B
- * (Mistral AI, Apache 2.0), quantifié Q4 par Ollama (≈ 3 Go). Choisi pour un
- * mini-PC sans GPU (Ryzen 7 5700U, DDR4) : un 3-4B y écrit environ 10 tokens/s,
- * un 8B deux fois moins. Remplaçable par `LLM_MODEL` sans recompiler.
+ * Modèle par défaut de la recherche en langage naturel : Qwen2.5 1.5B
+ * (Alibaba, Apache 2.0), quantifié Q4 par Ollama (≈ 1,2 Gio chargé). Un 3B
+ * (ministral-3:3b, ≈ 3 Gio) ne tient pas sur le nœud du cluster (15 Gio
+ * partagés avec MongoDB et Airflow : constaté en production le 2026-12-14).
+ * Un petit modèle invente plus volontiers des filtres : `toSearchCriteria`
+ * les confronte à la question. Remplaçable par `LLM_MODEL` sans recompiler.
  */
-export const DEFAULT_LLM_MODEL = 'ministral-3:3b';
+export const DEFAULT_LLM_MODEL = 'qwen2.5:1.5b';
 /**
  * Délai maximal d'une interprétation, en millisecondes. Le premier appel
  * charge le modèle en mémoire (quelques secondes sur SSD) ; au-delà de 30 s,

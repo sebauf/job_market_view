@@ -74,6 +74,13 @@ config_map_refs_resolved() {
   done
 }
 
+# Limite mémoire du conteneur Ollama dans le rendu.
+ollama_memory_limit() {
+  awk '/^kind: Deployment$/ { d = 1 } /^---/ { d = 0; o = 0 } d && /^  name: job-market-ollama$/ { o = 1 }
+       o && /^ *limits:$/ { l = 1; next } o && l && /^ *memory: / { print $2; exit }' "$WORK/rendered.yaml" \
+    | tr -d '"' | grep -qx -- "$1"
+}
+
 validate_rendered() {
   if command -v kubeconform >/dev/null 2>&1; then
     check "l'overlay rendu est valide (kubeconform -strict)" kubeconform -strict "$WORK/rendered.yaml"
@@ -90,7 +97,8 @@ sebauf
 
 jobs.example.fr
 
-ministral-3:3b
+qwen2.5:1.5b
+
 ft-id
 ft-secret
 
@@ -122,7 +130,8 @@ test_first_install() {
   check "secrets.env en permissions 600" test "$(stat -c %a "$WORK/k8s/base/secrets.env")" = 600
   check "aucun secret dans install.conf" bash -c "! grep -qE 'ft-secret|secret-google-partage' '$WORK/k8s/install.conf'"
   check "réponses mémorisées" grep -qx "DOMAIN=jobs.example.fr" "$WORK/k8s/install.conf"
-  check "modèle de langage mémorisé" grep -qx "LLM_MODEL=ministral-3:3b" "$WORK/k8s/install.conf"
+  check "modèle de langage mémorisé" grep -qx "LLM_MODEL=qwen2.5:1.5b" "$WORK/k8s/install.conf"
+  check "limite mémoire d'Ollama prudente par défaut, mémorisée" grep -qx "LLM_MEMORY_LIMIT=2560Mi" "$WORK/k8s/install.conf"
 
   render_overlay
   check "images backend et frontend de l'owner, tag main" \
@@ -134,8 +143,9 @@ test_first_install() {
   check "namespace partagé" rendered_has "namespace: price-tracker"
   check "Ollama déployé avec le composant" rendered_has "image: ollama/ollama:"
   check "backend branché sur Ollama" rendered_has "name: LLM_URL"
-  check "modèle choisi dans la ConfigMap" rendered_has "LLM_MODEL: ministral-3:3b"
-  check "récapitulatif du modèle" output_has "Modèle de langage: ministral-3:3b"
+  check "modèle choisi dans la ConfigMap" rendered_has "LLM_MODEL: qwen2.5:1.5b"
+  check "limite mémoire d'Ollama de 2 560 Mi" ollama_memory_limit 2560Mi
+  check "récapitulatif du modèle et de sa limite" output_has "Modèle de langage: qwen2.5:1.5b (Ollama dans le cluster, limite mémoire 2560Mi)"
   check "attente du Pod Ollama" logged "rollout status deployment job-market-ollama"
   check "tous les objets, composant Ollama compris, dans price-tracker" all_in_namespace
   check "le backend et Ollama lisent la ConfigMap hachée du modèle" config_map_refs_resolved
@@ -158,12 +168,13 @@ test_first_install() {
   check "rollout restart demandé par --restart" logged "rollout restart deployment job-market-backend job-market-frontend"
   check "pas de sortie de pause sans confirmation" not_logged "dags unpause"
 
-  echo "Changement de modèle par install.conf"
-  sed -i 's/^LLM_MODEL=.*/LLM_MODEL=qwen3:4b-instruct/' "$WORK/k8s/install.conf"
+  echo "Changement de modèle et de limite mémoire par install.conf"
+  sed -i 's/^LLM_MODEL=.*/LLM_MODEL=qwen3:4b-instruct/; s/^LLM_MEMORY_LIMIT=.*/LLM_MEMORY_LIMIT=3Gi/' "$WORK/k8s/install.conf"
   run_install -y < /dev/null || { fail "le script se termine sans erreur"; cat "$WORK/output.txt"; }
   render_overlay
   check "le nouveau modèle remplace celui du composant" rendered_has "LLM_MODEL: qwen3:4b-instruct"
   check "une seule ConfigMap du modèle" test "$(grep -c 'LLM_MODEL: ' "$WORK/rendered.yaml")" = 1
+  check "nouvelle limite mémoire appliquée au conteneur Ollama" ollama_memory_limit 3Gi
   check "toujours tout dans price-tracker" all_in_namespace
   check "références à la nouvelle ConfigMap hachée" config_map_refs_resolved
 
@@ -218,6 +229,10 @@ test_invalid_answers() {
   else check "domaine avec https:// refusé" output_has "Domaine invalide"; fi
   if printf 'o\nsebauf\n\njobs.example.fr\n\nMinistral 3B\n' | run_install; then fail "modèle invalide refusé"
   else check "modèle invalide refusé" output_has "Modèle invalide"; fi
+  if printf 'o\nsebauf\n\njobs.example.fr\n\nqwen2.5:1.5b\n2.5Gi\n' | run_install; then fail "limite mémoire mal formée refusée"
+  else check "limite mémoire mal formée refusée" output_has "Limite mémoire invalide"; fi
+  if printf 'o\nsebauf\n\njobs.example.fr\n\nqwen2.5:1.5b\n512Mi\n' | run_install; then fail "limite mémoire trop basse refusée"
+  else check "limite mémoire trop basse refusée" output_has "Limite mémoire trop basse"; fi
   teardown
 }
 

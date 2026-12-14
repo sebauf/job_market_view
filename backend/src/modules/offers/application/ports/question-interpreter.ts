@@ -5,7 +5,7 @@
  * `AssistantUnavailable` ou `AssistantDisabled`, jamais une erreur réseau nue.
  */
 export abstract class QuestionInterpreter {
-  /** Nom du modèle, affiché avec le résultat (« interprété par ministral-3:3b »). */
+  /** Nom du modèle, affiché avec le résultat (« interprété par qwen2.5:1.5b »). */
   abstract readonly model: string | null;
   abstract interpret(question: string): Promise<unknown>;
 }

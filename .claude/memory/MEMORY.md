@@ -94,6 +94,13 @@ ses adresses ou une personne. Aucune session consolidée pour l'instant
   répété dans l'overlay généré, sinon Ollama part dans `default` et les
   `configMapKeyRef` du backend perdent le suffixe haché (bug de la PR 15,
   invisible pour kubeconform ; `install_test.sh` le vérifie désormais).
+  **Mémoire** : un 3B (ministral-3:3b, ≈ 3 Gio) ne tient pas sur le nœud
+  (15 Gio, MongoDB ≈ 6,4 Gio, Airflow ≈ 2 Gio) : sous une limite de 6 Gi,
+  la mémoire libre est tombée sous 1 Gio et le noyau a tué k3s-server. Défaut
+  passé à qwen2.5:1.5b (≈ 1,2 Gio) sous 2 560 Mi, limite demandée par
+  `install.sh`. Une limite au-delà de la mémoire libre ne protège rien.
+  **Qualité** : le 1,5B invente des filtres (contrat, région, salaire mensuel
+  lu ×10) ; d'où la confrontation à la question (`question-clues.ts`).
 - Les index du backend sont créés sans bloquer le démarrage (différence
   voulue avec item_scrapper) : l'index texte sur tout le stock dépasserait le
   délai de la sonde de vivacité.

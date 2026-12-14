@@ -1,6 +1,7 @@
 import { CONTRACT_CATEGORY_LABELS, ContractCategoryValue, isContractCategory } from 'src/shared/domain/contract-category';
 import { REGION_NAMES } from 'src/shared/domain/region-names';
 import { InvalidQuestion } from './offers.errors';
+import { contractCited, fold, regionsCited, salariesCited } from './question-clues';
 import { MAX_QUERY_LENGTH, MAX_SALARY_BOUND } from './offer-search';
 
 /**
@@ -13,6 +14,11 @@ import { MAX_QUERY_LENGTH, MAX_SALARY_BOUND } from './offer-search';
  * est **écartée et signalée** (`ignored`), jamais transmise telle quelle. Le
  * modèle ne décide donc d'aucune requête en base, il ne fait que remplir un
  * formulaire que l'utilisateur voit et peut corriger.
+ *
+ * Deuxième garde, contre les filtres **inventés** (fréquents avec un petit
+ * modèle) : région, contrat et salaire ne sont gardés que si la question
+ * elle-même les dit (`question-clues.ts`). Une région ou un salaire que la
+ * question donne sans ambiguïté remplace celui du modèle s'ils diffèrent.
  */
 
 /** Longueur maximale d'une question, en caractères : deux ou trois phrases, un prompt court sur CPU. */
@@ -92,12 +98,14 @@ export const INTERPRETATION_SCHEMA = Object.freeze({
  */
 export const INTERPRETATION_INSTRUCTIONS = [
   "Tu convertis une recherche d'emploi en France en filtres JSON. Réponds uniquement par le JSON demandé.",
+  'N’invente rien : un champ que la question ne dit pas explicitement vaut null.',
   '- keywords : le métier ou l’intitulé du poste, 1 à 4 mots, sans lieu, contrat ni salaire ; null si absent.',
-  `- region : la région administrative du lieu cité (une ville donne sa région), parmi : ${REGION_LIST.join(', ')} ; null si aucun lieu ou si toute la France.`,
-  `- contract : ${ASKABLE_CONTRACTS.map((c) => `${c} (${CONTRACT_CATEGORY_LABELS[c]})`).join(', ')} ; alternance, stage ou autre : null.`,
-  '- salaryMin, salaryMax : en euros brut par an, nombre entier (45k = 45000 ; 2500 € par mois = 30000) ; null si non dit.',
+  `- region : seulement si la question cite un lieu ; la région administrative de ce lieu (une ville donne sa région : Lyon → Auvergne-Rhône-Alpes, Paris → Île-de-France), parmi : ${REGION_LIST.join(', ')}. Télétravail ou aucun lieu : null.`,
+  `- contract : seulement si la question nomme le contrat : ${ASKABLE_CONTRACTS.map((c) => `${c} (${CONTRACT_CATEGORY_LABELS[c]})`).join(', ')}. Un métier ne dit pas le contrat. Alternance, stage ou rien : null.`,
+  '- salaryMin, salaryMax : seulement si la question donne un montant ; en euros brut PAR AN, nombre entier. 45k = 45000. Un montant sans « par an » entre 1000 et 10000 € est mensuel : multiplie par 12 (2000 euros = 24000).',
   'Exemple : « CDI de développeur Python à Lyon, au moins 45k » → {"keywords":"développeur python","region":"Auvergne-Rhône-Alpes","contract":"cdi","salaryMin":45000,"salaryMax":null}',
   'Exemple : « boulot de serveur cet été en Bretagne » → {"keywords":"serveur","region":"Bretagne","contract":"seasonal","salaryMin":null,"salaryMax":null}',
+  'Exemple : « aide-soignant » → {"keywords":"aide-soignant","region":null,"contract":null,"salaryMin":null,"salaryMax":null}',
 ].join('\n');
 
 /** Question validée : texte non vide, espaces réduits, au plus `MAX_QUESTION_LENGTH` caractères. */
@@ -116,25 +124,67 @@ export function questionKey(question: string): string {
 }
 
 /**
- * Filtres tirés de la réponse du modèle. Ne lève jamais : une réponse
- * mal formée donne des filtres vides et une raison dans `ignored`.
+ * Filtres tirés de la réponse du modèle, confrontés à la question. Ne lève
+ * jamais : une réponse mal formée donne des filtres vides et une raison
+ * dans `ignored`.
  */
-export function toSearchCriteria(raw: unknown): { criteria: SearchCriteria; ignored: string[] } {
+export function toSearchCriteria(raw: unknown, question: string): { criteria: SearchCriteria; ignored: string[] } {
   const ignored: string[] = [];
   const answer: Partial<Record<keyof Interpretation, unknown>> = isRecord(raw) ? raw : {};
   if (!isRecord(raw)) ignored.push('réponse du modèle illisible');
 
   const salary = salaryRange(answer.salaryMin, answer.salaryMax, ignored);
-  return {
-    criteria: {
-      q: keywords(answer.keywords),
-      region: regionCode(answer.region, ignored),
-      contract: contract(answer.contract, ignored),
-      salaryMin: salary.min,
-      salaryMax: salary.max,
-    },
-    ignored,
+  const proposed: SearchCriteria = {
+    q: keywords(answer.keywords),
+    region: regionCode(answer.region, ignored),
+    contract: contract(answer.contract, ignored),
+    salaryMin: salary.min,
+    salaryMax: salary.max,
   };
+  return { criteria: groundInQuestion(proposed, question, ignored), ignored };
+}
+
+/** Ne garde que ce que la question dit ; corrige région et salaire quand elle les donne sans ambiguïté. */
+function groundInQuestion(proposed: SearchCriteria, question: string, ignored: string[]): SearchCriteria {
+  // Ordre des contrôles = ordre des messages dans `ignored`.
+  const region = groundRegion(proposed.region, regionsCited(question), ignored);
+  const contract = groundContract(proposed.contract, question, ignored);
+  const salaries = salariesCited(question);
+  let salaryMin = groundSalary(proposed.salaryMin, salaries, 'minimum', ignored);
+  let salaryMax = groundSalary(proposed.salaryMax, salaries, 'maximum', ignored);
+  if (salaryMin !== null && salaryMax !== null && salaryMin > salaryMax) [salaryMin, salaryMax] = [salaryMax, salaryMin];
+  return { q: proposed.q, region, contract, salaryMin, salaryMax };
+}
+
+function groundRegion(region: string | null, cited: Set<string>, ignored: string[]): string | null {
+  if (region !== null && cited.has(region)) return region;
+  if (cited.size === 1) {
+    const [only] = cited;
+    if (region !== null) ignored.push(`région corrigée d’après la question : ${REGION_NAMES[region]} → ${REGION_NAMES[only]}`);
+    return only;
+  }
+  if (region !== null) ignored.push(`région absente de la question : ${REGION_NAMES[region]}`);
+  return null;
+}
+
+function groundContract(
+  value: ContractCategoryValue | null,
+  question: string,
+  ignored: string[],
+): ContractCategoryValue | null {
+  if (value === null || contractCited(question, value)) return value;
+  ignored.push(`contrat absent de la question : ${CONTRACT_CATEGORY_LABELS[value]}`);
+  return null;
+}
+
+function groundSalary(value: number | null, cited: number[], bound: string, ignored: string[]): number | null {
+  if (value === null || cited.includes(value)) return value;
+  if (cited.length === 1) {
+    ignored.push(`salaire ${bound} corrigé d’après la question : ${value} → ${cited[0]}`);
+    return cited[0];
+  }
+  ignored.push(`salaire ${bound} absent de la question : ${value}`);
+  return null;
 }
 
 function keywords(raw: unknown): string | null {
@@ -194,13 +244,4 @@ export function annualSalary(raw: unknown, bound: string, ignored: string[]): nu
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function fold(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
 }

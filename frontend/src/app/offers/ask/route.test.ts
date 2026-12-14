@@ -18,7 +18,7 @@ describe('GET /offers/ask', () => {
       question: 'CDI dev à Lyon',
       criteria: { q: 'développeur', region: '84', contract: 'cdi', salaryMin: 45000, salaryMax: null },
       ignored: [],
-      model: 'ministral-3:3b',
+      model: 'qwen2.5:1.5b',
     });
 
     const response = await ask('  CDI dev à Lyon ');

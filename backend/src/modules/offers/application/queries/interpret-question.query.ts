@@ -31,7 +31,7 @@ export class InterpretQuestionQuery {
     const question = parseQuestion(rawQuestion);
     return this.cache.get(questionKey(question), async () => {
       const answer = await this.interpreter.interpret(question);
-      return { question, ...toSearchCriteria(answer), model: this.interpreter.model };
+      return { question, ...toSearchCriteria(answer, question), model: this.interpreter.model };
     });
   }
 }

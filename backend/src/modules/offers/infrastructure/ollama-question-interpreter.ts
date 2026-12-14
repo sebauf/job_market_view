@@ -7,7 +7,7 @@ import { AssistantDisabled, AssistantUnavailable } from '../domain/offers.errors
 /**
  * Durée pendant laquelle Ollama garde le modèle chargé après un appel. Le
  * recharger depuis le SSD coûte quelques secondes ; 30 minutes couvrent une
- * séance de recherche sans immobiliser ~3 Go de RAM toute la journée.
+ * séance de recherche sans immobiliser ~1,2 Gio de RAM toute la journée.
  */
 const KEEP_ALIVE = '30m';
 /**

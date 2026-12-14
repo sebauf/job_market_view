@@ -46,6 +46,15 @@ LLM_COMPONENT="../../components/ollama"
 LLM_MODEL_DIR="llm-model"                # sous-dossier de l'overlay
 LLM_DEPLOYMENT="job-market-ollama"
 LLM_DISABLED="-"
+# Modèle proposé et limite mémoire par défaut d'Ollama. Prudents à dessein :
+# sur un nœud de 15 Gio partagé avec MongoDB (≈ 6,4 Gio) et Airflow (≈ 2 Gio),
+# un 3B (≈ 3 Gio chargé) sous une limite de 6 Gi a fait tuer k3s-server par
+# le noyau. Un 1,5B tient en ≈ 1,2 Gio chargé.
+LLM_SUGGESTED_MODEL="qwen2.5:1.5b"
+LLM_DEFAULT_MEMORY_LIMIT="2560Mi"
+# Plancher : la demande mémoire du conteneur (k8s/components/ollama/ollama.yaml)
+# plus de quoi charger le plus petit modèle utile.
+LLM_MIN_MEMORY_MI=1024
 ROLLOUT_TIMEOUT="180s"
 
 # Clés de job-market-secrets lues par les manifests et le DAG : un secrets.env
@@ -161,9 +170,18 @@ mongodb_uri() {  # mongodb_uri <utilisateur> <mot de passe>
 
 is_ghcr_owner() { [[ "$1" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]]; }
 is_domain()     { [[ "$1" =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ ]]; }
-# Nom de modèle Ollama : « ministral-3:3b », « qwen3:4b-instruct », « hf.co/org/modele:Q4_K_M ».
+# Nom de modèle Ollama : « qwen2.5:1.5b », « qwen3:4b-instruct », « hf.co/org/modele:Q4_K_M ».
 is_llm_model()  { [[ "$1" =~ ^[a-z0-9][a-z0-9._/-]*(:[A-Za-z0-9._-]+)?$ ]]; }
 llm_enabled()   { [[ -n "$LLM_MODEL" && "$LLM_MODEL" != "$LLM_DISABLED" ]]; }
+# Quantité Kubernetes en Mi ou Gi entiers (« 2560Mi », « 3Gi ») ; affiche sa valeur en Mi.
+memory_mi() {
+  [[ "$1" =~ ^([1-9][0-9]*)(Mi|Gi)$ ]] || return 1
+  if [[ "${BASH_REMATCH[2]}" == "Gi" ]]; then
+    echo $((BASH_REMATCH[1] * 1024))
+  else
+    echo "${BASH_REMATCH[1]}"
+  fi
+}
 
 # --- Lecture du cluster ------------------------------------------------------
 kube() { kubectl -n "$NAMESPACE" "$@"; }
@@ -190,6 +208,7 @@ load_saved_answers() {
   DOMAIN=""
   TLS_ISSUER=""
   LLM_MODEL="$LLM_DISABLED"
+  LLM_MEMORY_LIMIT="$LLM_DEFAULT_MEMORY_LIMIT"
   if [[ -f "$CONF_FILE" ]]; then
     # shellcheck source=/dev/null
     source "$CONF_FILE"
@@ -244,14 +263,22 @@ ask_deployment_answers() {
 }
 
 # Modèle de langage local (Ollama dans le cluster) pour la recherche en
-# langage naturel. Désactivé par défaut : il occupe 3 à 6 Go de RAM et du CPU
-# sur le même nœud que MongoDB et Airflow. Pour un mini-PC sans GPU, un
-# modèle de 3 à 4 milliards de paramètres (ministral-3:3b).
+# langage naturel. Désactivé par défaut : il occupe de la RAM et du CPU sur le
+# même nœud que MongoDB et Airflow. La limite mémoire doit rester sous la
+# mémoire libre du nœud : au-delà, c'est le noyau qui tue un processus (pas
+# forcément Ollama), pas Kubernetes qui redémarre le Pod.
 ask_llm_model() {
-  ask LLM_MODEL "Modèle de langage local pour la recherche en langage naturel (ex. ministral-3:3b ; '$LLM_DISABLED' = désactivé)" \
+  ask LLM_MODEL "Modèle de langage local pour la recherche en langage naturel (ex. $LLM_SUGGESTED_MODEL ; '$LLM_DISABLED' = désactivé)" \
     "${LLM_MODEL:-$LLM_DISABLED}"
   llm_enabled || return 0
-  is_llm_model "$LLM_MODEL" || die "Modèle invalide : « $LLM_MODEL » (nom Ollama, ex. ministral-3:3b)."
+  is_llm_model "$LLM_MODEL" || die "Modèle invalide : « $LLM_MODEL » (nom Ollama, ex. $LLM_SUGGESTED_MODEL)."
+  ask LLM_MEMORY_LIMIT "Limite mémoire d'Ollama (Mi ou Gi, sous la mémoire libre du nœud)" \
+    "${LLM_MEMORY_LIMIT:-$LLM_DEFAULT_MEMORY_LIMIT}"
+  local mi
+  mi="$(memory_mi "$LLM_MEMORY_LIMIT")" \
+    || die "Limite mémoire invalide : « $LLM_MEMORY_LIMIT » (entier suivi de Mi ou Gi, ex. $LLM_DEFAULT_MEMORY_LIMIT)."
+  [[ "$mi" -ge "$LLM_MIN_MEMORY_MI" ]] \
+    || die "Limite mémoire trop basse : « $LLM_MEMORY_LIMIT » (au moins ${LLM_MIN_MEMORY_MI}Mi)."
 }
 
 # cert-manager présent : on propose de lui faire émettre le certificat. Sinon
@@ -288,6 +315,7 @@ IMAGE_TAG=${IMAGE_TAG}
 DOMAIN=${DOMAIN}
 TLS_ISSUER=${TLS_ISSUER}
 LLM_MODEL=${LLM_MODEL}
+LLM_MEMORY_LIMIT=${LLM_MEMORY_LIMIT}
 EOF
 }
 
@@ -462,7 +490,8 @@ EOF
   fi
 }
 
-# Composant local de l'overlay : le modèle choisi dans la ConfigMap du composant Ollama.
+# Composant local de l'overlay : le modèle choisi dans la ConfigMap du
+# composant Ollama, et la limite mémoire de son conteneur.
 render_llm_model() {
   cat <<EOF
 # Généré par k8s/install.sh — non commité, régénéré à chaque exécution.
@@ -474,6 +503,15 @@ configMapGenerator:
     behavior: merge
     literals:
       - LLM_MODEL=${LLM_MODEL}
+
+patches:
+  - target:
+      kind: Deployment
+      name: ${LLM_DEPLOYMENT}
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/memory
+        value: ${LLM_MEMORY_LIMIT}
 EOF
 }
 
@@ -501,7 +539,7 @@ print_summary() {
     echo "  HTTPS            : terminé en amont du cluster"
   fi
   if llm_enabled; then
-    echo "  Modèle de langage: $LLM_MODEL (Ollama dans le cluster, téléchargé au premier démarrage)"
+    echo "  Modèle de langage: $LLM_MODEL (Ollama dans le cluster, limite mémoire $LLM_MEMORY_LIMIT)"
   else
     echo "  Modèle de langage: désactivé (recherche en langage naturel éteinte)"
   fi
@@ -536,7 +574,7 @@ restart_deployments() {
       || warn "$deployment pas prêt dans le délai : kubectl -n $NAMESPACE describe deployment $deployment"
   done
   if llm_enabled; then
-    # Premier démarrage : téléchargement du modèle (≈ 3 Go), souvent plus long
+    # Premier démarrage : téléchargement du modèle (≈ 1 Go), parfois plus long
     # que le délai des autres Pods. Le backend répond 503 en attendant.
     kube rollout status deployment "$LLM_DEPLOYMENT" --timeout="$ROLLOUT_TIMEOUT" \
       || warn "$LLM_DEPLOYMENT pas encore prêt (téléchargement du modèle ?) : kubectl -n $NAMESPACE logs deployment/$LLM_DEPLOYMENT"

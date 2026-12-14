@@ -44,6 +44,6 @@ export class InterpretationResponse {
   })
   ignored!: string[];
 
-  @ApiProperty({ type: String, nullable: true, example: 'ministral-3:3b' })
+  @ApiProperty({ type: String, nullable: true, example: 'qwen2.5:1.5b' })
   model!: string | null;
 }
