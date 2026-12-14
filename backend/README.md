@@ -112,7 +112,11 @@ ordinaires, qu'il corrige s'il le faut.
   ne sont gardés que si la question les cite (`question-clues.ts` : nom ou
   autre nom de région, ville connue, mot du contrat, montant). Une région ou
   un salaire que la question donne sans ambiguïté remplace celui du modèle
-  (« boulanger à Lyon au moins 2000 euros » → 84, 24 000 €) ; le reste va
+  (« boulanger à Lyon au moins 2000 euros » → 84, 24 000 €). Une période
+  dite après le montant prime sur sa plage : « 12 euros de l'heure » ou
+  « 12 €/h » → 21 840 € (× 151,67 h × 12, base du pipeline) ; « taux
+  horaire de 11 € » aussi (période dite juste avant) ; « par mois »
+  × 12, « par an » tel quel ; le reste va
   dans `ignored`. Une ville absente de la liste fait perdre le filtre de
   région, jamais en inventer un.
 - **Le modèle ne décide de rien** : sa réponse repasse par

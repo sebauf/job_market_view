@@ -102,7 +102,7 @@ export const INTERPRETATION_INSTRUCTIONS = [
   '- keywords : le métier ou l’intitulé du poste, 1 à 4 mots, sans lieu, contrat ni salaire ; null si absent.',
   `- region : seulement si la question cite un lieu ; la région administrative de ce lieu (une ville donne sa région : Lyon → Auvergne-Rhône-Alpes, Paris → Île-de-France), parmi : ${REGION_LIST.join(', ')}. Télétravail ou aucun lieu : null.`,
   `- contract : seulement si la question nomme le contrat : ${ASKABLE_CONTRACTS.map((c) => `${c} (${CONTRACT_CATEGORY_LABELS[c]})`).join(', ')}. Un métier ne dit pas le contrat. Alternance, stage ou rien : null.`,
-  '- salaryMin, salaryMax : seulement si la question donne un montant ; en euros brut PAR AN, nombre entier. 45k = 45000. Un montant sans « par an » entre 1000 et 10000 € est mensuel : multiplie par 12 (2000 euros = 24000).',
+  '- salaryMin, salaryMax : seulement si la question donne un montant ; en euros brut PAR AN, nombre entier. 45k = 45000. Mensuel (« par mois », ou entre 1000 et 10000 € sans « par an ») : multiplie par 12 (2000 euros = 24000). Horaire (« de l’heure », « /h ») : multiplie par 1820 (12 euros de l’heure = 21840).',
   'Exemple : « CDI de développeur Python à Lyon, au moins 45k » → {"keywords":"développeur python","region":"Auvergne-Rhône-Alpes","contract":"cdi","salaryMin":45000,"salaryMax":null}',
   'Exemple : « boulot de serveur cet été en Bretagne » → {"keywords":"serveur","region":"Bretagne","contract":"seasonal","salaryMin":null,"salaryMax":null}',
   'Exemple : « aide-soignant » → {"keywords":"aide-soignant","region":null,"contract":null,"salaryMin":null,"salaryMax":null}',
