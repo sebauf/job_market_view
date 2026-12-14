@@ -67,20 +67,42 @@ const CONTRACT_WORDS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
- * Lecture d'un montant en brut annuel, mêmes plages que `annualSalary` : un
- * brut annuel temps plein ne descend pas sous le SMIC (≈ 22 800 € au
- * 1er décembre 2026, pipeline/src/refine/minimum_wage.py).
+ * Lecture d'un montant en brut annuel temps plein. Mêmes plages et même
+ * base horaire que la correction de période du pipeline (normalisation v3,
+ * pipeline/src/refine/salary.py, propriétaire) : 9 à 100 € = horaire,
+ * 1 000 à 10 000 € = mensuel. Un brut annuel temps plein ne descend pas sous
+ * le SMIC (≈ 22 800 € au 1er décembre 2026, pipeline/src/refine/minimum_wage.py).
  */
 const THOUSANDS = 1_000;
+const HOURLY_MIN = 9;
+const HOURLY_MAX = 100;
 const MONTHLY_MIN = 1_000;
 const MONTHLY_MAX = 10_000;
 const MONTHS_PER_YEAR = 12;
+/** 35 h × 52 semaines / 12 mois = 151,67 h (`HOURS_PER_MONTH` du pipeline). */
+const HOURS_PER_MONTH = (35 * 52) / 12;
 /** Sous ce nombre, ce n'est pas un salaire en milliers (« 3 postes », « 35 h »). */
 const THOUSANDS_MIN = 10;
-/** Unités (texte plié) qui font d'un nombre autre chose qu'un salaire : « 35h », « 3 ans ». */
+
+type Period = 'hourly' | 'monthly' | 'annual';
+
+/**
+ * Période dite juste après le montant. Sur le texte brut, ce que le pliage
+ * effacerait : « 12 €/h » (plié : « h », comme « 35h » qui est une durée).
+ */
+const RAW_PERIODS: readonly [RegExp, Period][] = [
+  [/^\s*(€|euros?)?\s*(bruts?\s*)?\/\s*h(eure)?\b/i, 'hourly'],
+  [/^\s*(€|euros?)?\s*(bruts?\s*)?\/\s*mois\b/i, 'monthly'],
+  [/^\s*(€|euros?)?\s*(bruts?\s*)?\/\s*an\b/i, 'annual'],
+];
+/** Sur le texte plié : « 12 euros de l'heure », « 2000 € brut par mois », « 30000 euros par an ». */
+const FOLDED_PERIODS: readonly [RegExp, Period][] = [
+  [/^(euros? |e )?(bruts? )?(de l heure|par heure|l heure|horaires?)\b/, 'hourly'],
+  [/^(euros? |e )?(bruts? )?(par mois|mensuels?|le mois)\b/, 'monthly'],
+  [/^(euros? |e )?(bruts? )?(par an|annuels?|l an|an)\b/, 'annual'],
+];
+/** Unités (texte plié) qui font d'un nombre autre chose qu'un salaire : « 35h », « 3 ans », « 6 mois ». */
 const NOT_MONEY_UNITS = /^(h|heures?|ans?|annees?|mois|jours?|km|semaines?|postes?|personnes?)\b/;
-/** Précision d'un montant annuel (texte plié) : « 30000 euros par an », « 28 000 € brut annuel ». */
-const ANNUAL_HINT = /^(euros? |e )?(bruts? )?(par an|annuels?|l an|an)\b/;
 
 export function fold(text: string): string {
   return text
@@ -113,28 +135,51 @@ export function contractCited(question: string, contract: ContractCategoryValue)
 }
 
 /**
- * Montants de la question, convertis en brut annuel : « 45k » → 45 000,
- * « 2000 euros » → 24 000 (mensuel), « 38 000 € » → 38 000. Nombres suivis
- * d'une unité qui n'est pas de l'argent (« 35h », « 3 ans ») ignorés.
+ * Montants de la question, convertis en brut annuel temps plein : « 45k » →
+ * 45 000, « 2000 euros » → 24 000 (mensuel), « 12 euros de l'heure » →
+ * 21 840 (× 151,67 h × 12), « 38 000 € » → 38 000. Une période dite
+ * (« de l'heure », « /h », « par mois », « par an ») prime sur la plage ; un
+ * montant hors de la plage de sa période est écarté. Nombres suivis d'une
+ * unité qui n'est pas de l'argent (« 35h », « 3 ans ») ignorés.
  */
 export function salariesCited(question: string): number[] {
   const amounts: number[] = [];
-  const pattern = /(\d{1,3}(?:[ \u00a0\u202f.]\d{3})+|\d+)(?:,\d+)?\s*(k(?![a-z]))?/gi;
+  const pattern = /(\d{1,3}(?:[   .]\d{3})+|\d+)(?:[,.](\d{1,2})(?!\d))?\s*(k(?![a-z]))?/gi;
   for (const match of question.matchAll(pattern)) {
-    const after = fold(question.slice((match.index ?? 0) + match[0].length));
-    if (!match[2] && NOT_MONEY_UNITS.test(after)) continue;
-    const value = Number(match[1].replace(/[ \u00a0\u202f.]/g, ''));
-    const annual = toAnnual(value, Boolean(match[2]), ANNUAL_HINT.test(after));
+    const rawAfter = question.slice((match.index ?? 0) + match[0].length);
+    const after = fold(rawAfter);
+    const period = periodSaid(rawAfter, after);
+    if (period === null && !match[3] && NOT_MONEY_UNITS.test(after)) continue;
+    const value = Number(`${match[1].replace(/[   .]/g, '')}.${match[2] ?? '0'}`);
+    const annual = toAnnual(match[3] ? value * THOUSANDS : value, Boolean(match[3]), period);
     if (annual !== null) amounts.push(annual);
   }
   return amounts;
 }
 
-function toAnnual(value: number, thousands: boolean, saidAnnual: boolean): number | null {
-  if (thousands) return value * THOUSANDS;
-  if (saidAnnual && value >= MONTHLY_MIN) return value;
-  if (value < THOUSANDS_MIN) return null;
-  if (value < MONTHLY_MIN) return value * THOUSANDS;
-  if (value <= MONTHLY_MAX) return value * MONTHS_PER_YEAR;
-  return value;
+function periodSaid(rawAfter: string, foldedAfter: string): Period | null {
+  for (const [pattern, period] of RAW_PERIODS) if (pattern.test(rawAfter)) return period;
+  for (const [pattern, period] of FOLDED_PERIODS) if (pattern.test(foldedAfter)) return period;
+  return null;
+}
+
+function toAnnual(amount: number, thousands: boolean, period: Period | null): number | null {
+  switch (period) {
+    case 'hourly':
+      return within(amount, HOURLY_MIN, HOURLY_MAX) ? Math.round(amount * HOURS_PER_MONTH * MONTHS_PER_YEAR) : null;
+    case 'monthly':
+      return within(amount, MONTHLY_MIN, MONTHLY_MAX) ? Math.round(amount * MONTHS_PER_YEAR) : null;
+    case 'annual':
+      return amount > MONTHLY_MAX ? Math.round(amount) : null;
+    case null:
+      if (thousands) return Math.round(amount);
+      if (amount < THOUSANDS_MIN) return null;
+      if (amount < MONTHLY_MIN) return Math.round(amount * THOUSANDS);
+      if (amount <= MONTHLY_MAX) return Math.round(amount * MONTHS_PER_YEAR);
+      return Math.round(amount);
+  }
+}
+
+function within(value: number, min: number, max: number): boolean {
+  return value >= min && value <= max;
 }

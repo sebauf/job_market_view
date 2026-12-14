@@ -43,6 +43,24 @@ describe('toSearchCriteria', () => {
   });
 
   describe('questions relevées en production avec qwen2.5:1.5b (2026-12-14)', () => {
+    it('« intérim cariste Lille 12 euros de l’heure » : le taux horaire devient un brut annuel', () => {
+      const result = toSearchCriteria(
+        { ...EMPTY, keywords: 'cariste', region: 'Hauts-de-France', contract: 'interim', salaryMin: 12000 },
+        'intérim cariste Lille 12 euros de l’heure',
+      );
+
+      // 12 € × 151,67 h × 12 mois = 21 840 € (base horaire du pipeline, normalisation v3).
+      expect(result.criteria).toEqual({ q: 'cariste', region: '32', contract: 'interim', salaryMin: 21840, salaryMax: null });
+      expect(result.ignored).toEqual(['salaire minimum corrigé d’après la question : 12000 → 21840']);
+    });
+
+    it('« vendeur à Marseille » : la région inventée est corrigée en Provence-Alpes-Côte d’Azur', () => {
+      const result = toSearchCriteria({ ...EMPTY, keywords: 'vendeur', region: 'Occitanie' }, 'vendeur à Marseille');
+
+      expect(result.criteria.region).toBe('93');
+      expect(result.ignored).toEqual(['région corrigée d’après la question : Occitanie → Provence-Alpes-Côte d\'Azur']);
+    });
+
     it('« infirmier en Bretagne » : le contrat inventé est écarté', () => {
       const result = toSearchCriteria(
         { ...EMPTY, keywords: 'infirmier', region: 'Bretagne', contract: 'self_employed' },
