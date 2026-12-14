@@ -70,6 +70,7 @@ sebauf
 
 jobs.example.fr
 
+ministral-3:3b
 ft-id
 ft-secret
 
@@ -101,6 +102,7 @@ test_first_install() {
   check "secrets.env en permissions 600" test "$(stat -c %a "$WORK/k8s/base/secrets.env")" = 600
   check "aucun secret dans install.conf" bash -c "! grep -qE 'ft-secret|secret-google-partage' '$WORK/k8s/install.conf'"
   check "réponses mémorisées" grep -qx "DOMAIN=jobs.example.fr" "$WORK/k8s/install.conf"
+  check "modèle de langage mémorisé" grep -qx "LLM_MODEL=ministral-3:3b" "$WORK/k8s/install.conf"
 
   render_overlay
   check "images backend et frontend de l'owner, tag main" \
@@ -110,6 +112,11 @@ test_first_install() {
   check "certificat demandé à cert-manager" rendered_has "cert-manager.io/cluster-issuer: letsencrypt-prod"
   check "bloc tls sur le domaine" rendered_has "secretName: job-market-frontend-tls"
   check "namespace partagé" rendered_has "namespace: price-tracker"
+  check "Ollama déployé avec le composant" rendered_has "image: ollama/ollama:"
+  check "backend branché sur Ollama" rendered_has "name: LLM_URL"
+  check "modèle choisi dans la ConfigMap" rendered_has "LLM_MODEL: ministral-3:3b"
+  check "récapitulatif du modèle" output_has "Modèle de langage: ministral-3:3b"
+  check "attente du Pod Ollama" logged "rollout status deployment job-market-ollama"
   validate_rendered
 
   check "manifests appliqués" logged "apply -k $WORK/k8s/overlays/local"
@@ -128,6 +135,13 @@ test_first_install() {
   check "secrets.env conservé à l'identique" test "$before" = "$(sha256sum < "$WORK/k8s/base/secrets.env")"
   check "rollout restart demandé par --restart" logged "rollout restart deployment job-market-backend job-market-frontend"
   check "pas de sortie de pause sans confirmation" not_logged "dags unpause"
+
+  echo "Changement de modèle par install.conf"
+  sed -i 's/^LLM_MODEL=.*/LLM_MODEL=qwen3:4b-instruct/' "$WORK/k8s/install.conf"
+  run_install -y < /dev/null || { fail "le script se termine sans erreur"; cat "$WORK/output.txt"; }
+  render_overlay
+  check "le nouveau modèle remplace celui du composant" rendered_has "LLM_MODEL: qwen3:4b-instruct"
+  check "une seule ConfigMap du modèle" test "$(grep -c 'LLM_MODEL: ' "$WORK/rendered.yaml")" = 1
 
   echo "Changement de domaine avec secrets.env conservé"
   sed -i 's/^DOMAIN=.*/DOMAIN=emploi.example.org/' "$WORK/k8s/install.conf"
@@ -155,7 +169,7 @@ test_dry_run_without_cert_manager() {
   setup
   export FAKE_ISSUERS="" FAKE_DAGS_IMAGE=""
   # Sans ClusterIssuer, pas de question TLS ; sans apply, pas de restart.
-  if printf '%s\n' o sebauf '' jobs.example.fr ft-id ft-secret '' '' '' '' '' | run_install --dry-run; then
+  if printf '%s\n' o sebauf '' jobs.example.fr '' ft-id ft-secret '' '' '' '' '' | run_install --dry-run; then
     pass "le script se termine sans erreur"
   else fail "le script se termine sans erreur"; cat "$WORK/output.txt"; fi
   check "rien n'est appliqué" not_logged "apply"
@@ -164,6 +178,8 @@ test_dry_run_without_cert_manager() {
   check "marche à suivre pour le digest du DAG" output_has "Digest de l'image de DAG job_market_view"
   render_overlay
   check "pas de bloc tls" bash -c "! grep -q 'tls:' '$WORK/rendered.yaml'"
+  check "modèle de langage désactivé par défaut" grep -qx "LLM_MODEL=-" "$WORK/k8s/install.conf"
+  check "pas d'Ollama sans modèle" bash -c "! grep -q 'ollama' '$WORK/rendered.yaml'"
   validate_rendered
   teardown
 }
@@ -175,6 +191,8 @@ test_invalid_answers() {
   else check "owner en majuscules refusé" output_has "Owner invalide"; fi
   if printf 'o\nsebauf\n\nhttps://jobs.example.fr\n' | run_install; then fail "domaine avec https:// refusé"
   else check "domaine avec https:// refusé" output_has "Domaine invalide"; fi
+  if printf 'o\nsebauf\n\njobs.example.fr\n\nMinistral 3B\n' | run_install; then fail "modèle invalide refusé"
+  else check "modèle invalide refusé" output_has "Modèle invalide"; fi
   teardown
 }
 

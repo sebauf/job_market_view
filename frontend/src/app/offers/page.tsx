@@ -1,4 +1,5 @@
 import { ActiveFilterChips } from '@/components/ActiveFilterChips';
+import { AskForm } from '@/components/AskForm';
 import { OfferCard } from '@/components/OfferCard';
 import { OfferFilters } from '@/components/OfferFilters';
 import { Pagination } from '@/components/Pagination';
@@ -6,11 +7,17 @@ import { SourceNote } from '@/components/SourceNote';
 import { getFilters, getJobTree, getOfferFacets, searchOffers } from '@/lib/api';
 import { formatCount } from '@/lib/format';
 import { romeLabels } from '@/lib/job-tree';
-import { buildOfferQueryString, parseOfferListParams, type RawSearchParams } from '@/lib/search-params';
+import {
+  buildOfferQueryString,
+  parseAskParams,
+  parseOfferListParams,
+  type RawSearchParams,
+} from '@/lib/search-params';
 
 /** Recherche dans les offres ouvertes, les plus récentes d'abord. */
 export default async function OffersPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
-  const params = parseOfferListParams(await searchParams);
+  const raw = await searchParams;
+  const params = parseOfferListParams(raw);
   const { page: _page, ...criteria } = params;
   const [result, filters, tree, facets] = await Promise.all([
     searchOffers(buildOfferQueryString(params)),
@@ -23,6 +30,7 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
   return (
     <main className="max-w-3xl mx-auto px-4 py-5 space-y-4">
       <h1 className="text-xl font-bold">Offres ouvertes</h1>
+      <AskForm ask={parseAskParams(raw)} />
       <OfferFilters params={params} filters={filters} tree={tree} facets={facets} />
       <ActiveFilterChips params={params} labels={romeLabels(tree)} />
 

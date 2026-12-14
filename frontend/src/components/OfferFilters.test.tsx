@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { OfferFacets } from '@/lib/facet-counts';
 import { parseOfferListParams } from '@/lib/search-params';
-import { OfferFilters } from './OfferFilters';
+import { OfferFilters, salaryChoices } from './OfferFilters';
 
 const FILTERS = {
   dataAsOf: null,
@@ -155,5 +155,16 @@ describe('OfferFilters', () => {
     expect(screen.getByRole('option', { name: 'Bretagne' })).toBeInTheDocument();
     expect(container.querySelector('[data-facet="rome"][data-value="K"]')).toHaveTextContent('95');
     expect(screen.getByRole('button', { name: 'Afficher les offres' })).toBeInTheDocument();
+  });
+});
+
+describe('salaryChoices', () => {
+  it('garde une borne hors paliers, à sa place', () => {
+    expect(salaryChoices([30_000, 40_000, 50_000], 45_000)).toEqual([30_000, 40_000, 45_000, 50_000]);
+  });
+
+  it('ne double pas un palier existant', () => {
+    expect(salaryChoices([30_000, 40_000], 40_000)).toEqual([30_000, 40_000]);
+    expect(salaryChoices([30_000], null)).toEqual([30_000]);
   });
 });

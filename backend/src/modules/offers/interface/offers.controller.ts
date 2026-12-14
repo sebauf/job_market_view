@@ -2,8 +2,10 @@ import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { GetOfferFacetsQuery } from '../application/queries/get-offer-facets.query';
 import { GetOfferQuery } from '../application/queries/get-offer.query';
+import { InterpretQuestionQuery } from '../application/queries/interpret-question.query';
 import { SearchOffersQuery } from '../application/queries/search-offers.query';
 import { OfferDetailResponse, OfferFacetsResponse, OfferSearchResponse } from './dto/offer.response';
+import { InterpretationResponse, InterpretQuestionQueryDto } from './dto/interpret-question.dto';
 import { OfferSearchQueryDto } from './dto/offer-search.query';
 
 /**
@@ -18,6 +20,7 @@ export class OffersController {
     private readonly searchOffers: SearchOffersQuery,
     private readonly getOffer: GetOfferQuery,
     private readonly getFacets: GetOfferFacetsQuery,
+    private readonly interpretQuestion: InterpretQuestionQuery,
   ) {}
 
   @Get()
@@ -40,6 +43,24 @@ export class OffersController {
   @ApiResponse({ status: 400, description: 'Paramètre de recherche invalide' })
   facets(@Query() query: OfferSearchQueryDto): Promise<OfferFacetsResponse> {
     return this.getFacets.execute(query);
+  }
+
+  // Déclarée avant `:id`, comme `facets`.
+  @Get('interpret')
+  @ApiOperation({
+    summary: 'Traduit une question en langage naturel en filtres de la liste d’offres',
+    description:
+      'Le modèle de langage local (Ollama) propose des filtres, que le backend valide : une valeur hors liste ' +
+      'est écartée et citée dans `ignored`. Ne cherche aucune offre : le client appelle ensuite /offers avec `criteria`.',
+  })
+  @ApiResponse({ status: 200, type: InterpretationResponse })
+  @ApiResponse({ status: 400, description: 'Question vide ou trop longue (INVALID_QUESTION)' })
+  @ApiResponse({
+    status: 503,
+    description: 'Modèle non configuré (ASSISTANT_DISABLED) ou sans réponse exploitable (ASSISTANT_UNAVAILABLE)',
+  })
+  interpret(@Query() query: InterpretQuestionQueryDto): Promise<InterpretationResponse> {
+    return this.interpretQuestion.execute(query.question);
   }
 
   @Get(':id')

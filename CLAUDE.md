@@ -39,6 +39,12 @@ mêmes conventions :
   item_scrapper.
 - **Kubernetes** (`k8s/`) : manifests Kustomize ; images publiées sur GHCR par
   GitHub Actions, déploiement manuel `kubectl apply -k`, comme item_scrapper.
+- **LLM local** (facultatif) : Ollama dans le cluster, CPU seul
+  (`k8s/components/ollama`, ajouté par `install.sh` si on choisit un modèle,
+  défaut `ministral-3:3b`). Sert la recherche en langage naturel : le backend
+  (`GET /offers/interpret`) fait traduire une question en filtres de
+  `/offers`, puis les valide lui-même — le modèle ne décide d'aucune requête.
+  Sans `LLM_URL`, la route répond 503 et le reste marche.
 
 ## Commands
 

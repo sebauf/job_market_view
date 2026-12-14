@@ -4,6 +4,7 @@ import {
   DomainError,
   InvalidInputError,
   ResourceNotFoundError,
+  UnavailableError,
 } from 'src/shared/domain/domain-error';
 import { DomainExceptionFilter } from './domain-exception.filter';
 
@@ -21,7 +22,10 @@ class DejaExistant extends ConflictError {
 class Introuvable extends ResourceNotFoundError {
   readonly code = 'INTROUVABLE';
 }
-/** Erreur métier qui n'hérite d'aucune des trois familles — cas non prévu. */
+class Indisponible extends UnavailableError {
+  readonly code = 'INDISPONIBLE';
+}
+/** Erreur métier qui n'hérite d'aucune des familles — cas non prévu. */
 class ErreurOrpheline extends DomainError {
   readonly code = 'ORPHELINE';
 }
@@ -50,6 +54,7 @@ describe('DomainExceptionFilter', () => {
     ['une saisie invalide', new SaisieInvalide('nom vide'), 400],
     ['un conflit', new DejaExistant('déjà suivi'), 409],
     ['une ressource absente', new Introuvable('inconnu'), 404],
+    ['un service indisponible', new Indisponible('modèle muet'), 503],
   ])('traduit %s', (_label, error, expected) => {
     filter.catch(error, host);
 

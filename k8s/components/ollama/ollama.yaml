@@ -1,0 +1,110 @@
+# Serveur de modèles de langage (Ollama, llama.cpp en dessous), CPU seul.
+#
+# Dimensionné pour un mini-PC sans GPU (Ryzen 7 5700U, 8 cœurs / 16 fils,
+# DDR4) partagé avec MongoDB et Airflow : une requête à la fois, un seul
+# modèle chargé, 6 fils de calcul au plus. Un modèle de 3 à 4 milliards de
+# paramètres quantifié Q4 occupe ≈ 3 Go et écrit ≈ 10 tokens/s ; interpréter
+# une question (≈ 500 tokens lus, ≈ 60 écrits) prend quelques secondes une
+# fois le modèle chargé.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: job-market-ollama-models
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      # Un modèle 3-4B Q4 ≈ 3 Go ; marge pour en essayer un second.
+      storage: 15Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: job-market-ollama
+spec:
+  replicas: 1
+  # Volume ReadWriteOnce : l'ancien Pod doit le rendre avant que le nouveau démarre.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: job-market-ollama
+  template:
+    metadata:
+      labels:
+        app: job-market-ollama
+    spec:
+      containers:
+        - name: ollama
+          # Version figée : un modèle récent peut exiger un Ollama récent
+          # (Ministral 3 : 0.13.1 au moins).
+          image: ollama/ollama:0.40.22
+          # Sert l'API, puis télécharge le modèle s'il manque (sans effet
+          # s'il est déjà sur le volume). Le Pod n'est prêt qu'ensuite.
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              ollama serve &
+              server=$!
+              until ollama list >/dev/null 2>&1; do sleep 1; done
+              ollama pull "$LLM_MODEL"
+              wait "$server"
+          ports:
+            - containerPort: 11434
+          env:
+            - name: LLM_MODEL
+              valueFrom:
+                configMapKeyRef:
+                  name: job-market-llm
+                  key: LLM_MODEL
+            # Une requête à la fois : en parallèle, chacune irait deux fois
+            # moins vite (bande passante mémoire partagée) et le cache KV doublerait.
+            - name: OLLAMA_NUM_PARALLEL
+              value: "1"
+            - name: OLLAMA_MAX_LOADED_MODELS
+              value: "1"
+            - name: OLLAMA_MAX_QUEUE
+              value: "16"
+          volumeMounts:
+            - name: models
+              mountPath: /root/.ollama
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1Gi"
+            limits:
+              # 6 des 16 fils du 5700U : MongoDB et Airflow gardent de la marge.
+              cpu: "6"
+              # Modèle 3-4B Q4 (≈ 3 Go) + cache KV (contexte de 2 048 tokens) + marge.
+              memory: "6Gi"
+          # Ollama répond « Ollama is running » sur / dès que le serveur écoute.
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 11434
+            initialDelaySeconds: 20
+            periodSeconds: 30
+            failureThreshold: 3
+          # Prêt quand le modèle est sur le volume (téléchargement terminé).
+          readinessProbe:
+            exec:
+              command: ["/bin/sh", "-c", "ollama show \"$LLM_MODEL\" >/dev/null"]
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            failureThreshold: 3
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: job-market-ollama-models
+---
+# ClusterIP : joignable seulement dans le cluster, par le backend.
+apiVersion: v1
+kind: Service
+metadata:
+  name: job-market-ollama
+spec:
+  selector:
+    app: job-market-ollama
+  ports:
+    - port: 11434
+      targetPort: 11434

@@ -3,7 +3,7 @@
  * décrivent *ce qui ne va pas*, jamais un code de statut. La traduction en
  * réponse HTTP est faite une seule fois, dans DomainExceptionFilter.
  *
- * Les trois sous-classes correspondent aux trois familles de refus possibles ;
+ * Les quatre sous-classes correspondent aux quatre familles de refus possibles ;
  * toute erreur métier doit hériter de l'une d'elles pour être correctement
  * traduite (sinon elle finira en 500, ce qui est le comportement voulu pour un
  * bug non anticipé).
@@ -26,3 +26,9 @@ export abstract class ConflictError extends DomainError {}
 
 /** La ressource visée n'existe pas. → 404 */
 export abstract class ResourceNotFoundError extends DomainError {}
+
+/**
+ * Un service dont dépend la réponse (le modèle de langage local) est absent
+ * ou n'a pas répondu à temps : réessayer plus tard peut réussir. → 503
+ */
+export abstract class UnavailableError extends DomainError {}

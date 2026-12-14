@@ -116,3 +116,25 @@ export function buildOfferQueryString(params: Partial<OfferListParams>): string 
   const text = search.toString();
   return text ? `?${text}` : '';
 }
+
+/** Plafond du backend pour une question en langage naturel (`MAX_QUESTION_LENGTH`). */
+export const MAX_QUESTION_LENGTH = 300;
+const ERROR_CODE = /^[A-Z_]{1,40}$/;
+
+/**
+ * Retour de la recherche en langage naturel (`/offers/ask`) : la question
+ * posée, et le code d'erreur du backend si elle n'a pas pu être interprétée.
+ * Hors de `OfferListParams` à dessein : un lien de page ou un nouveau filtre
+ * ne les recopie pas, le bandeau ne suit que la réponse elle-même.
+ */
+export interface AskParams {
+  question: string | null;
+  error: string | null;
+}
+
+export function parseAskParams(params: RawSearchParams): AskParams {
+  return {
+    question: first(params.asked)?.slice(0, MAX_QUESTION_LENGTH) ?? null,
+    error: matching(first(params.askError), ERROR_CODE),
+  };
+}

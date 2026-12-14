@@ -49,6 +49,35 @@ describe('AppConfig', () => {
     expect(() => AppConfig.fromEnv(env)).toThrow(/Configuration invalide/);
   });
 
+  it('laisse le modèle de langage désactivé sans LLM_URL', () => {
+    expect(AppConfig.fromEnv(validEnv).llm).toBeNull();
+  });
+
+  it('lit le modèle de langage, avec modèle et délai par défaut', () => {
+    const config = AppConfig.fromEnv({ ...validEnv, LLM_URL: ' http://ollama:11434/ ' });
+
+    expect(config.llm).toEqual({ url: 'http://ollama:11434', model: 'ministral-3:3b', timeoutMs: 30_000 });
+  });
+
+  it('accepte un autre modèle et un autre délai', () => {
+    const config = AppConfig.fromEnv({
+      ...validEnv,
+      LLM_URL: 'http://192.168.1.20:11434',
+      LLM_MODEL: 'qwen3:4b-instruct',
+      LLM_TIMEOUT_MS: '60000',
+    });
+
+    expect(config.llm).toMatchObject({ model: 'qwen3:4b-instruct', timeoutMs: 60_000 });
+  });
+
+  it.each([
+    ['une URL sans schéma', { LLM_URL: 'ollama:11434' }],
+    ['un délai non numérique', { LLM_URL: 'http://ollama:11434', LLM_TIMEOUT_MS: 'long' }],
+    ['un délai démesuré', { LLM_URL: 'http://ollama:11434', LLM_TIMEOUT_MS: '600000' }],
+  ])('refuse %s', (_label, env) => {
+    expect(() => AppConfig.fromEnv({ ...validEnv, ...env })).toThrow(/LLM_/);
+  });
+
   it('rapporte toutes les erreurs en une fois', () => {
     expect(() => AppConfig.fromEnv({ PORT: 'abc' })).toThrow(/MONGODB_URI.*\n.*PORT/s);
   });

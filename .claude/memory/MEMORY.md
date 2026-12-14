@@ -79,6 +79,17 @@ ses adresses ou une personne. Aucune session consolidée pour l'instant
   écrites dans `company.py`. Les photographies `market_stats_daily` d'avant
   restent en v2 : marche dans la série des salaires, recalcul de l'historique
   proposé mais non implémenté (`pipeline/README.md`).
+- **LLM local pour la recherche en langage naturel** (2026-12-14) : premier
+  usage choisi parmi trois (recherche en langage naturel, enrichissement des
+  offres par le pipeline, résumé d'offre) parce que la machine du cluster
+  n'a pas de GPU : sur CPU, lire le prompt domine, et une question (≈ 500
+  tokens) coûte bien moins qu'une description d'offre à chaque nouvelle
+  offre. Ollama plutôt que llama.cpp nu : image officielle, téléchargement
+  des modèles, sortie par schéma JSON. Le modèle remplit les filtres
+  existants (redirection vers `/offers`), jamais une requête Mongo. Les
+  générateurs d'un overlay passent **avant** ses composants : `install.sh`
+  surcharge le modèle par un second composant local (`overlays/local/llm-model`),
+  un `configMapGenerator` `behavior: merge` dans l'overlay échoue.
 - Les index du backend sont créés sans bloquer le démarrage (différence
   voulue avec item_scrapper) : l'index texte sur tout le stock dépasserait le
   délai de la sonde de vivacité.
