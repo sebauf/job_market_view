@@ -89,7 +89,11 @@ ses adresses ou une personne. Aucune session consolidée pour l'instant
   existants (redirection vers `/offers`), jamais une requête Mongo. Les
   générateurs d'un overlay passent **avant** ses composants : `install.sh`
   surcharge le modèle par un second composant local (`overlays/local/llm-model`),
-  un `configMapGenerator` `behavior: merge` dans l'overlay échoue.
+  un `configMapGenerator` `behavior: merge` dans l'overlay échoue. Le
+  `namespace:` d'une base ne couvre pas les composants de l'overlay : il est
+  répété dans l'overlay généré, sinon Ollama part dans `default` et les
+  `configMapKeyRef` du backend perdent le suffixe haché (bug de la PR 15,
+  invisible pour kubeconform ; `install_test.sh` le vérifie désormais).
 - Les index du backend sont créés sans bloquer le démarrage (différence
   voulue avec item_scrapper) : l'index texte sur tout le stock dépasserait le
   délai de la sonde de vivacité.

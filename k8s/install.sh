@@ -406,6 +406,12 @@ render_overlay() {
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
+# Fixé ici aussi, pas seulement dans la base : le namespace d'une base ne
+# s'applique qu'à ses propres objets, et ceux des composants (Ollama)
+# finiraient sinon dans « default », avec des références de ConfigMap
+# laissées sans leur suffixe de hachage.
+namespace: ${NAMESPACE}
+
 resources:
   - ../../base
 

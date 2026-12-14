@@ -54,6 +54,26 @@ render_overlay() {
   "$REAL_KUBECTL" kustomize "$WORK/k8s/overlays/local" > "$WORK/rendered.yaml"
 }
 
+# Chaque objet rendu est dans le namespace partagé (kubeconform ne le voit
+# pas : un objet sans namespace est valide, il atterrit dans « default »).
+all_in_namespace() {
+  local objects namespaced
+  objects="$(grep -c '^kind:' "$WORK/rendered.yaml")"
+  namespaced="$(grep -c '^  namespace: price-tracker$' "$WORK/rendered.yaml")"
+  [[ "$objects" -gt 0 && "$objects" == "$namespaced" ]]
+}
+
+# Chaque configMapKeyRef vise une ConfigMap rendue (nom haché compris).
+config_map_refs_resolved() {
+  local names refs ref
+  names="$(awk '/^kind: ConfigMap$/ { cm = 1 } /^---/ { cm = 0 } cm && /^  name: / { print $2 }' "$WORK/rendered.yaml")"
+  refs="$(grep -A2 'configMapKeyRef:' "$WORK/rendered.yaml" | sed -n 's/^ *name: //p' | sort -u)"
+  [[ -n "$refs" ]] || return 1
+  for ref in $refs; do
+    grep -qx -- "$ref" <<< "$names" || return 1
+  done
+}
+
 validate_rendered() {
   if command -v kubeconform >/dev/null 2>&1; then
     check "l'overlay rendu est valide (kubeconform -strict)" kubeconform -strict "$WORK/rendered.yaml"
@@ -117,6 +137,8 @@ test_first_install() {
   check "modèle choisi dans la ConfigMap" rendered_has "LLM_MODEL: ministral-3:3b"
   check "récapitulatif du modèle" output_has "Modèle de langage: ministral-3:3b"
   check "attente du Pod Ollama" logged "rollout status deployment job-market-ollama"
+  check "tous les objets, composant Ollama compris, dans price-tracker" all_in_namespace
+  check "le backend et Ollama lisent la ConfigMap hachée du modèle" config_map_refs_resolved
   validate_rendered
 
   check "manifests appliqués" logged "apply -k $WORK/k8s/overlays/local"
@@ -142,6 +164,8 @@ test_first_install() {
   render_overlay
   check "le nouveau modèle remplace celui du composant" rendered_has "LLM_MODEL: qwen3:4b-instruct"
   check "une seule ConfigMap du modèle" test "$(grep -c 'LLM_MODEL: ' "$WORK/rendered.yaml")" = 1
+  check "toujours tout dans price-tracker" all_in_namespace
+  check "références à la nouvelle ConfigMap hachée" config_map_refs_resolved
 
   echo "Changement de domaine avec secrets.env conservé"
   sed -i 's/^DOMAIN=.*/DOMAIN=emploi.example.org/' "$WORK/k8s/install.conf"
@@ -180,6 +204,7 @@ test_dry_run_without_cert_manager() {
   check "pas de bloc tls" bash -c "! grep -q 'tls:' '$WORK/rendered.yaml'"
   check "modèle de langage désactivé par défaut" grep -qx "LLM_MODEL=-" "$WORK/k8s/install.conf"
   check "pas d'Ollama sans modèle" bash -c "! grep -q 'ollama' '$WORK/rendered.yaml'"
+  check "tous les objets dans price-tracker" all_in_namespace
   validate_rendered
   teardown
 }
