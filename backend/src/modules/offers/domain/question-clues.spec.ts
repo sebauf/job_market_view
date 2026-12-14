@@ -36,6 +36,8 @@ describe('salariesCited', () => {
     ['12,50 € brut de l’heure', [22_750]],
     ['2500 € brut par mois', [30_000]],
     ['3k par mois', [36_000]],
+    ['taux horaire de 11 €', [20_020]],
+    ['salaire mensuel brut 2000', [24_000]],
     ['CDI 35h', []],
     ['mission de 6 mois', []],
     ['500 € de l’heure', []],

@@ -101,6 +101,17 @@ const FOLDED_PERIODS: readonly [RegExp, Period][] = [
   [/^(euros? |e )?(bruts? )?(par mois|mensuels?|le mois)\b/, 'monthly'],
   [/^(euros? |e )?(bruts? )?(par an|annuels?|l an|an)\b/, 'annual'],
 ];
+/**
+ * Période dite juste **avant** le montant (texte plié, fin des quelques mots
+ * qui précèdent) : « taux horaire de 11 € », « salaire mensuel 2000 ».
+ */
+const PRECEDING_PERIODS: readonly [RegExp, Period][] = [
+  [/(horaire|taux horaire|par heure)( brut)?( de| a| a partir de| minimum| mini)?$/, 'hourly'],
+  [/(mensuel|par mois)( brut)?( de| a| a partir de| minimum| mini)?$/, 'monthly'],
+  [/(annuel|par an)( brut)?( de| a| a partir de| minimum| mini)?$/, 'annual'],
+];
+/** Mots relus avant un montant pour y chercher sa période. */
+const PRECEDING_WINDOW = 40;
 /** Unités (texte plié) qui font d'un nombre autre chose qu'un salaire : « 35h », « 3 ans », « 6 mois ». */
 const NOT_MONEY_UNITS = /^(h|heures?|ans?|annees?|mois|jours?|km|semaines?|postes?|personnes?)\b/;
 
@@ -139,16 +150,19 @@ export function contractCited(question: string, contract: ContractCategoryValue)
  * 45 000, « 2000 euros » → 24 000 (mensuel), « 12 euros de l'heure » →
  * 21 840 (× 151,67 h × 12), « 38 000 € » → 38 000. Une période dite
  * (« de l'heure », « /h », « par mois », « par an ») prime sur la plage ; un
- * montant hors de la plage de sa période est écarté. Nombres suivis d'une
+ * montant hors de la plage de sa période est écarté. Une période dite juste
+ * avant (« taux horaire de 11 € ») compte aussi. Nombres suivis d'une
  * unité qui n'est pas de l'argent (« 35h », « 3 ans ») ignorés.
  */
 export function salariesCited(question: string): number[] {
   const amounts: number[] = [];
   const pattern = /(\d{1,3}(?:[   .]\d{3})+|\d+)(?:[,.](\d{1,2})(?!\d))?\s*(k(?![a-z]))?/gi;
   for (const match of question.matchAll(pattern)) {
-    const rawAfter = question.slice((match.index ?? 0) + match[0].length);
+    const start = match.index ?? 0;
+    const rawAfter = question.slice(start + match[0].length);
     const after = fold(rawAfter);
-    const period = periodSaid(rawAfter, after);
+    const before = fold(question.slice(Math.max(0, start - PRECEDING_WINDOW), start));
+    const period = periodSaid(rawAfter, after) ?? periodBefore(before);
     if (period === null && !match[3] && NOT_MONEY_UNITS.test(after)) continue;
     const value = Number(`${match[1].replace(/[   .]/g, '')}.${match[2] ?? '0'}`);
     const annual = toAnnual(match[3] ? value * THOUSANDS : value, Boolean(match[3]), period);
@@ -160,6 +174,11 @@ export function salariesCited(question: string): number[] {
 function periodSaid(rawAfter: string, foldedAfter: string): Period | null {
   for (const [pattern, period] of RAW_PERIODS) if (pattern.test(rawAfter)) return period;
   for (const [pattern, period] of FOLDED_PERIODS) if (pattern.test(foldedAfter)) return period;
+  return null;
+}
+
+function periodBefore(foldedBefore: string): Period | null {
+  for (const [pattern, period] of PRECEDING_PERIODS) if (pattern.test(foldedBefore)) return period;
   return null;
 }
 
