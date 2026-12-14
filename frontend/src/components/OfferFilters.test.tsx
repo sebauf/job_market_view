@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { OfferFacets } from '@/lib/facet-counts';
 import { parseOfferListParams } from '@/lib/search-params';
+import { applyFacets } from './LiveFacetCounts';
 import { OfferFilters, salaryChoices } from './OfferFilters';
 
 const FILTERS = {
@@ -155,6 +156,24 @@ describe('OfferFilters', () => {
     expect(screen.getByRole('option', { name: 'Bretagne' })).toBeInTheDocument();
     expect(container.querySelector('[data-facet="rome"][data-value="K"]')).toHaveTextContent('95');
     expect(screen.getByRole('button', { name: 'Afficher les offres' })).toBeInTheDocument();
+  });
+
+  it('prévoit une roue dans le titre du panneau, affichée par le CSS pendant le recalcul des nombres', () => {
+    const { container } = renderFilters({}, FACETS);
+
+    const indicator = within(sheet(container)).getByRole('heading', { name: 'Filtres avancés' }).querySelector('.facet-recount-indicator');
+    expect(indicator?.querySelector('.loading-spinner')).not.toBeNull();
+  });
+
+  it('les comptes en direct réécrivent le libellé du bouton sans toucher à sa roue', () => {
+    const { container } = renderFilters({}, FACETS);
+    const button = screen.getByRole('button', { name: 'Afficher 42 offres' });
+
+    applyFacets(container, { ...FACETS, total: 3 });
+
+    // Même élément : le texte vit dans un <span data-facet>, la roue reste un enfant du bouton géré par React.
+    expect(button).toHaveAccessibleName('Afficher 3 offres');
+    expect(button.querySelector('[data-facet="total"]')).toHaveTextContent('Afficher 3 offres');
   });
 });
 

@@ -10,6 +10,7 @@ import { StatCard } from '@/components/StatCard';
 import { getFilters, getOverview, getSalaryTrend, getTopJobs } from '@/lib/api';
 import { formatCount } from '@/lib/format';
 import { parseRegion, type RawSearchParams } from '@/lib/search-params';
+import { LinkPending } from '@/components/LinkPending';
 
 /** Métiers montrés sur l'accueil ; le classement complet est sur /jobs. */
 const HOME_TOP_JOBS = 5;
@@ -46,8 +47,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       <div className="grid gap-4 md:grid-cols-2">
         <Section title="Métiers qui recrutent" subtitle="Par offres ouvertes ; salaire médian à droite">
           <JobList jobs={jobs.jobs} recentWindowDays={jobs.recentWindowDays} />
-          <Link href={region ? `/jobs?region=${region}` : '/jobs'} className="mt-2 inline-block text-sm text-accent hover:underline">
+          <Link href={region ? `/jobs?region=${region}` : '/jobs'} className="mt-2 inline-flex items-center gap-1.5 text-sm text-accent hover:underline">
             Tous les métiers →
+            <LinkPending className="size-3.5" />
           </Link>
         </Section>
         <Section title="Types de contrat" subtitle="Part des offres ouvertes">

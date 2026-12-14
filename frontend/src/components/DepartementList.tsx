@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { DepartementStats } from '@/lib/api';
 import { formatCount, formatDays } from '@/lib/format';
 import { SalaryValue } from './SalaryValue';
+import { LinkPending } from './LinkPending';
 
 /** Code de la case des offres sans département précis (écrit par le pipeline). */
 export const UNKNOWN_DEPARTEMENT = 'unknown';
@@ -58,9 +59,10 @@ export function DepartementList({
             {departement.departementCode !== UNKNOWN_DEPARTEMENT ? (
               <Link
                 href={href(departement.departementCode)}
-                className="flex items-center gap-3 py-2.5 px-1 rounded-lg hover:bg-surface-hover"
+                className="flex items-center gap-3 py-2.5 px-1 rounded-lg hover:bg-surface-hover transition-colors"
               >
                 {content}
+                <LinkPending className="size-4 text-accent" />
               </Link>
             ) : (
               <div className="flex items-center gap-3 py-2.5 px-1">{content}</div>

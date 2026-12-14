@@ -52,7 +52,7 @@ export function JobTreePicker({
                     <ul className="rome-children pl-6">
                       {domain.jobs.map((job) => (
                         <li key={job.code}>
-                          <label className="flex min-h-11 items-center gap-3 py-1.5 pr-2 text-sm">
+                          <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg py-1.5 pr-2 text-sm transition-colors hover:bg-surface-hover">
                             <input
                               type="checkbox"
                               name="rome"
@@ -91,7 +91,7 @@ function NodeSummary({
   strong?: boolean;
 }) {
   return (
-    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 pr-2 [&::-webkit-details-marker]:hidden">
+    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-lg pr-2 transition-colors hover:bg-surface-hover [&::-webkit-details-marker]:hidden">
       <label className="flex size-11 shrink-0 items-center justify-center">
         <input
           type="checkbox"

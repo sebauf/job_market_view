@@ -34,6 +34,7 @@ import {
 } from '@/lib/api';
 import { formatCount, formatDay } from '@/lib/format';
 import { parseRome } from '@/lib/search-params';
+import { LinkPending } from '@/components/LinkPending';
 
 /**
  * Fiche d'un métier ROME : volume, salaire, ce qu'est le métier (ROME 4.0),
@@ -68,8 +69,9 @@ export default async function JobPage({ params }: { params: Promise<{ rome: stri
       <div>
         <p className="text-xs text-faint">Métier {rome}</p>
         <h1 className="text-xl font-bold leading-snug">{overview.romeLabel ?? rome}</h1>
-        <Link href={`/offers?rome=${rome}`} className="mt-1 inline-block text-sm text-accent hover:underline">
+        <Link href={`/offers?rome=${rome}`} className="mt-1 inline-flex items-center gap-1.5 text-sm text-accent hover:underline">
           Voir les {formatCount(overview.openOffers)} offres ouvertes →
+          <LinkPending className="size-3.5" />
         </Link>
       </div>
 

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { OfferSummary } from '@/lib/api';
 import { formatCompany, formatSalaryRange, formatShortDate } from '@/lib/format';
+import { LinkPending } from './LinkPending';
 
 /** Une offre dans une liste : de quoi décider d'ouvrir le détail, sur un écran de téléphone. */
 export function OfferCard({ offer }: { offer: OfferSummary }) {
@@ -9,9 +10,12 @@ export function OfferCard({ offer }: { offer: OfferSummary }) {
     <li>
       <Link
         href={`/offers/${encodeURIComponent(offer.id)}`}
-        className="block bg-surface rounded-2xl border border-border px-4 py-3 hover:border-ghost transition-colors"
+        className="block bg-surface rounded-2xl border border-border px-4 py-3 hover:border-ghost hover:bg-surface-hover transition-colors"
       >
-        <p className="font-semibold text-foreground leading-snug">{offer.title}</p>
+        <p className="flex items-start justify-between gap-2 font-semibold text-foreground leading-snug">
+          {offer.title}
+          <LinkPending className="mt-0.5 size-4 text-accent" />
+        </p>
         <p className="mt-0.5 text-sm text-muted truncate">
           {formatCompany(offer.company, offer.companyVia)} · {offer.place ?? 'Lieu non précisé'}
         </p>

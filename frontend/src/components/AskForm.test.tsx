@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { parseAskParams } from '@/lib/search-params';
 import { AskForm } from './AskForm';
 
@@ -35,5 +35,21 @@ describe('parseAskParams', () => {
       question: 'a'.repeat(300),
       error: null,
     });
+  });
+});
+
+describe('AskForm — attente de l’assistant', () => {
+  it('le bouton « Demander » montre la roue et « Analyse… » pendant que le modèle répond', () => {
+    vi.useFakeTimers();
+    render(<AskForm ask={parseAskParams({})} />);
+    const button = screen.getByRole('button', { name: 'Demander' });
+
+    act(() => {
+      button.closest('form')?.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true, submitter: button }));
+      vi.runAllTimers();
+    });
+
+    expect(screen.getByRole('button', { name: 'Analyse…' })).toHaveAttribute('aria-busy', 'true');
+    vi.useRealTimers();
   });
 });

@@ -33,6 +33,12 @@ réécrit ici est un constat « à corriger ».
 - **Mention de la source** sur chaque écran : « Source : France Travail, API
   Offres d'emploi », avec la date des données et un lien.
 - Chaque médiane affichée montre son effectif.
+- **Tout ce qui charge des données montre qu'il charge**, et réagit au
+  survol : `<LinkPending />` dans chaque `<Link>` interne (`useLinkStatus`),
+  `<SubmitButton>` pour chaque envoi de formulaire (GET natif ou Server
+  Action), `useTransition` pour une navigation par `router.push`. La roue
+  vient de `Spinner` (apparition après 150 ms, `globals.css`) ; pas d'autre
+  indicateur ad hoc.
 
 ## Tests (Vitest + Testing Library, jsdom)
 

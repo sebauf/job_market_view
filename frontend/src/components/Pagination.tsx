@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { buildOfferQueryString, type OfferListParams } from '@/lib/search-params';
+import { LinkPending } from './LinkPending';
 
 function pageWindow(current: number, count: number): (number | 'gap')[] {
   const wanted = new Set([1, count, current - 1, current, current + 1]);
@@ -38,7 +39,8 @@ export function Pagination({
     <nav aria-label="Pagination" className="flex items-center justify-center gap-1.5 py-8 flex-wrap">
       {page > 1 ? (
         <Link href={href(page - 1)} className={enabled} rel="prev">
-          ← <span className="hidden sm:inline ml-1">Précédent</span>
+          <LinkPending className="size-4" idle="←" />
+          <span className="hidden sm:inline ml-1">Précédent</span>
         </Link>
       ) : (
         <span className={disabled}>
@@ -56,20 +58,21 @@ export function Pagination({
             key={item}
             href={href(item)}
             aria-current={item === page ? 'page' : undefined}
-            className={`min-w-10 text-center px-3 py-2 rounded-xl text-sm font-semibold transition-colors ${
+            className={`flex min-w-10 items-center justify-center px-3 py-2 rounded-xl text-sm font-semibold transition-colors ${
               item === page
                 ? 'bg-accent text-on-accent'
                 : 'border border-border bg-surface text-muted hover:text-foreground hover:border-ghost'
             }`}
           >
-            {item}
+            <LinkPending className="mx-auto size-4" idle={item} />
           </Link>
         ),
       )}
 
       {page < pageCount ? (
         <Link href={href(page + 1)} className={enabled} rel="next">
-          <span className="hidden sm:inline mr-1">Suivant</span> →
+          <span className="hidden sm:inline mr-1">Suivant</span>
+          <LinkPending className="size-4" idle="→" />
         </Link>
       ) : (
         <span className={disabled}>

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { auth } from '@/auth';
+import { LinkPending } from '@/components/LinkPending';
 import { NavLinks } from '@/components/NavLinks';
 import { UserMenu } from '@/components/UserMenu';
 import './globals.css';
@@ -48,6 +49,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 💼
               </span>
               <span className="text-base tracking-tight">Marché de l’emploi</span>
+              <LinkPending className="size-3.5" />
             </Link>
             {email && (
               <>

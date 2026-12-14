@@ -152,3 +152,89 @@ html {
   opacity: 0.6;
   transition: opacity 0.15s;
 }
+
+/*
+ * Et une roue à côté du titre du panneau, pour dire que le recalcul est en
+ * cours (même règle d'apparition différée que les autres roues).
+ */
+.facet-recount-indicator {
+  display: none;
+}
+
+.offer-filters[aria-busy='true'] .facet-recount-indicator {
+  display: inline-flex;
+}
+
+/*
+ * Pointeur « main » sur les boutons : Tailwind v4 rend aux boutons le
+ * curseur par défaut du navigateur (flèche), si bien qu'au survol rien ne
+ * distinguait un bouton d'un texte. Règle recommandée par la documentation
+ * de Tailwind v4 pour revenir au comportement de la v3.
+ */
+@layer base {
+  button:not(:disabled),
+  [role='button']:not(:disabled),
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+}
+
+/*
+ * Indicateur de chargement (Spinner, LinkPending, SubmitButton).
+ *
+ * Il n'apparaît qu'après 150 ms : une page déjà prête (préchargée, en cache)
+ * s'affiche sans clignotement de roue, et toute attente plus longue se voit.
+ * Avec « réduire les animations », la roue tourne lentement plutôt que pas
+ * du tout : immobile, elle ne dirait plus que quelque chose se passe.
+ */
+.loading-spinner {
+  animation:
+    spinner-appear 0s linear 150ms both,
+    spinner-turn 0.7s linear infinite;
+}
+
+@keyframes spinner-appear {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+
+@keyframes spinner-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-spinner {
+    animation-duration: 0s, 2s;
+  }
+}
+
+/*
+ * Lien ou bouton en attente de sa page : curseur « en cours » et légère
+ * atténuation, en plus de la roue. Toucher deux fois reste sans danger
+ * (même navigation), on ne bloque donc pas le clic.
+ */
+a[aria-busy='true'],
+button[aria-busy='true'],
+select[aria-busy='true'] {
+  cursor: progress;
+  opacity: 0.85;
+}
+
+/*
+ * Retour au toucher : sur téléphone, `hover:` ne s'applique pas (Tailwind v4
+ * le réserve aux appareils qui survolent vraiment, `@media (hover: hover)`).
+ * Un léger enfoncement confirme le toucher en attendant la roue.
+ */
+@media (hover: none) {
+  a[href]:active,
+  button:not(:disabled):active {
+    opacity: 0.7;
+  }
+}

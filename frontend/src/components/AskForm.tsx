@@ -1,4 +1,5 @@
 import { MAX_QUESTION_LENGTH, type AskParams } from '@/lib/search-params';
+import { SubmitButton } from './SubmitButton';
 
 /** Message de chaque code d'erreur du backend ; tout autre code : indisponibilité passagère. */
 const ERROR_MESSAGES: Record<string, string> = {
@@ -12,6 +13,10 @@ const UNAVAILABLE = 'L’assistant n’a pas pu répondre. Réessayez dans un in
  * 45k ». Formulaire GET vers `/offers/ask` (sans JavaScript, comme les
  * filtres) qui revient sur `/offers` avec les filtres déduits. Le bandeau
  * dit d'où viennent les filtres affichés, pour qu'on sache les corriger.
+ *
+ * Le modèle local tourne sur CPU : la réponse peut prendre plusieurs
+ * secondes, d'où la roue et le libellé « Analyse… » du bouton pendant
+ * l'attente (`SubmitButton`).
  */
 export function AskForm({ ask }: { ask: AskParams }) {
   const failed = ask.error !== null;
@@ -27,12 +32,12 @@ export function AskForm({ ask }: { ask: AskParams }) {
           maxLength={MAX_QUESTION_LENGTH}
           className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground"
         />
-        <button
-          type="submit"
-          className="shrink-0 rounded-xl border border-accent px-4 py-2 text-sm font-semibold text-accent hover:bg-accent hover:text-on-accent"
+        <SubmitButton
+          pendingLabel="Analyse…"
+          className="shrink-0 rounded-xl border border-accent px-4 py-2 text-sm font-semibold text-accent transition-colors hover:bg-accent hover:text-on-accent"
         >
           Demander
-        </button>
+        </SubmitButton>
       </label>
       {ask.question !== null && (
         <p role="status" className={`text-xs ${failed ? 'text-danger' : 'text-muted'}`}>

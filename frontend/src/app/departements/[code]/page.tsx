@@ -12,6 +12,7 @@ import { SourceNote } from '@/components/SourceNote';
 import { getDailyHistory, getDailyJobs, getDailySnapshot, getHiringCompanies, getJobAccess, getJobBridges, getMarketHistory } from '@/lib/api';
 import { formatCount, formatDay } from '@/lib/format';
 import { parseDepartement, parseRome, type RawSearchParams } from '@/lib/search-params';
+import { LinkPending } from '@/components/LinkPending';
 
 /** Métiers listés sur la fiche d'un département. */
 const DEPARTEMENT_TOP_JOBS = 30;
@@ -56,16 +57,19 @@ export default async function DepartementPage({
         </h1>
         {rome !== null ? (
           <div className="mt-1 flex flex-wrap gap-x-4 text-sm">
-            <Link href={`/jobs/${rome}`} className="text-accent hover:underline">
+            <Link href={`/jobs/${rome}`} className="inline-flex items-center gap-1.5 text-accent hover:underline">
               Fiche du métier →
+              <LinkPending className="size-3.5" />
             </Link>
-            <Link href={`/departements/${departement}`} className="text-accent hover:underline">
+            <Link href={`/departements/${departement}`} className="inline-flex items-center gap-1.5 text-accent hover:underline">
               Tous les métiers du département →
+              <LinkPending className="size-3.5" />
             </Link>
           </div>
         ) : (
-          <Link href="/departements" className="mt-1 inline-block text-sm text-accent hover:underline">
+          <Link href="/departements" className="mt-1 inline-flex items-center gap-1.5 text-sm text-accent hover:underline">
             ← Tous les départements
+            <LinkPending className="size-3.5" />
           </Link>
         )}
       </div>
