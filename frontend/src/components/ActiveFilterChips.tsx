@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { formatEuros } from '@/lib/format';
 import { buildOfferQueryString, type OfferListParams } from '@/lib/search-params';
+import { LinkPending } from './LinkPending';
 
 interface Chip {
   key: string;
@@ -49,12 +50,17 @@ export function ActiveFilterChips({ params, labels }: { params: OfferListParams;
         <li key={chip.key}>
           <Link
             href={chip.href}
-            className="flex max-w-[16rem] items-center gap-1 rounded-full bg-accent-soft py-1 pr-2 pl-3 text-xs font-medium text-accent hover:bg-accent hover:text-on-accent"
+            className="flex max-w-[16rem] items-center gap-1 rounded-full bg-accent-soft py-1 pr-2 pl-3 text-xs font-medium text-accent hover:bg-accent hover:text-on-accent transition-colors"
           >
             <span className="truncate">{chip.label}</span>
-            <span aria-hidden="true" className="text-sm leading-none">
-              ×
-            </span>
+            <LinkPending
+              className="size-3"
+              idle={
+                <span aria-hidden="true" className="text-sm leading-none">
+                  ×
+                </span>
+              }
+            />
             <span className="sr-only">(retirer ce filtre)</span>
           </Link>
         </li>

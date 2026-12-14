@@ -3,6 +3,7 @@ import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import React from 'react';
 import { authMock } from './src/testing/auth-mock';
+import { linkMock } from './src/testing/link-mock';
 import { navigationMock } from './src/testing/navigation-mock';
 
 /**
@@ -14,10 +15,7 @@ import { navigationMock } from './src/testing/navigation-mock';
  * centrés sur *notre* code (le `href` calculé, l'`alt` transmis) plutôt que
  * sur le comportement interne du framework.
  */
-vi.mock('next/link', () => ({
-  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) =>
-    React.createElement('a', { href, ...rest }, children),
-}));
+vi.mock('next/link', () => linkMock);
 
 vi.mock('next/image', () => ({
   default: ({ src, alt, ...rest }: { src: string; alt: string } & Record<string, unknown>) => {
@@ -43,4 +41,5 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   navigationMock.__reset();
+  linkMock.__reset();
 });

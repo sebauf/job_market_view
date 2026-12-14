@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { RegionRow } from '@/lib/api';
 import { formatCount } from '@/lib/format';
 import { SalaryValue } from './SalaryValue';
+import { LinkPending } from './LinkPending';
 
 /**
  * Régions par offres ouvertes. La barre donne l'ordre de grandeur relatif
@@ -37,8 +38,9 @@ export function RegionList({ regions, offersHref }: { regions: RegionRow[]; offe
         return (
           <li key={region.regionCode ?? 'none'}>
             {region.regionCode !== null ? (
-              <Link href={offersHref(region.regionCode)} className="flex items-center gap-3 py-2.5 px-1 rounded-lg hover:bg-surface-hover">
+              <Link href={offersHref(region.regionCode)} className="flex items-center gap-3 py-2.5 px-1 rounded-lg hover:bg-surface-hover transition-colors">
                 {content}
+                <LinkPending className="size-4 text-accent" />
               </Link>
             ) : (
               <div className="flex items-center gap-3 py-2.5 px-1">{content}</div>

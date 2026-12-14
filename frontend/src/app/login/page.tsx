@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { auth, hasAccess, signIn, signOut } from '@/auth';
 import { safeCallbackPath } from '@/lib/auth-policy';
+import { SubmitButton } from '@/components/SubmitButton';
 
 export const metadata: Metadata = { title: 'Connexion — Marché de l’emploi' };
 
@@ -68,12 +69,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
               await signOut({ redirectTo: '/login' });
             }}
           >
-            <button
-              type="submit"
-              className="w-full rounded-lg border border-border px-4 py-2.5 text-sm font-medium text-foreground hover:bg-surface-hover transition-colors"
-            >
+            <SubmitButton className="w-full rounded-lg border border-border px-4 py-2.5 text-sm font-medium text-foreground hover:bg-surface-hover transition-colors">
               Changer de compte
-            </button>
+            </SubmitButton>
           </form>
         ) : (
           <form
@@ -83,13 +81,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
               await signIn('google', { redirectTo: callbackPath });
             }}
           >
-            <button
-              type="submit"
-              className="w-full inline-flex items-center justify-center gap-3 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-hover transition-colors"
-            >
+            <SubmitButton className="w-full gap-3 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-hover transition-colors">
               <GoogleIcon />
               Se connecter avec Google
-            </button>
+            </SubmitButton>
           </form>
         )}
       </div>

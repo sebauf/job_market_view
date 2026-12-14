@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { Bridge, JobBridges } from '@/lib/api';
 import { formatCount, formatDay, formatEuros } from '@/lib/format';
 import { ratioText } from './JobseekersSection';
+import { LinkPending } from './LinkPending';
 
 /** « +3 500 € », « −1 200 € » ; `null` si l'écart n'est pas publié. */
 export function salaryGapText(gap: number | null): string | null {
@@ -54,8 +55,9 @@ function BridgeRow({ bridge, href }: { bridge: Bridge; href: string }) {
   return (
     <li className="py-2.5">
       <div className="flex items-baseline justify-between gap-2">
-        <Link href={href} className="font-medium text-foreground hover:text-accent">
+        <Link href={href} className="inline-flex items-center gap-1.5 font-medium text-foreground hover:text-accent hover:underline transition-colors">
           {bridge.label}
+          <LinkPending className="size-3.5 text-accent" />
         </Link>
         <span className="shrink-0 text-xs text-muted">
           {bridge.sharedSkills.length} compétences communes · {Math.round(bridge.similarity * 100)} %

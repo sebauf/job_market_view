@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { DailyJob } from '@/lib/api';
 import { formatCount, formatDays } from '@/lib/format';
 import { SalaryValue } from './SalaryValue';
+import { LinkPending } from './LinkPending';
 
 const UNKNOWN_ROME = 'unknown';
 
@@ -32,8 +33,9 @@ export function DailyJobList({ jobs, href }: { jobs: DailyJob[]; href: (romeCode
         return (
           <li key={job.romeCode}>
             {job.romeCode !== UNKNOWN_ROME ? (
-              <Link href={href(job.romeCode)} className="flex items-center gap-3 py-2.5 hover:bg-surface-hover rounded-lg px-1">
+              <Link href={href(job.romeCode)} className="flex items-center gap-3 py-2.5 hover:bg-surface-hover rounded-lg px-1 transition-colors">
                 {content}
+                <LinkPending className="size-4 text-accent" />
               </Link>
             ) : (
               <div className="flex items-center gap-3 py-2.5 px-1">{content}</div>

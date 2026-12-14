@@ -1,4 +1,5 @@
 import { signOut } from '@/auth';
+import { SubmitButton } from './SubmitButton';
 
 /**
  * Utilisateur connecté et déconnexion, à droite de l'en-tête. Composant
@@ -26,13 +27,12 @@ export function UserMenu({ name, email }: { name: string | null; email: string }
           await signOut({ redirectTo: '/login' });
         }}
       >
-        <button
-          type="submit"
+        <SubmitButton
           className="px-3 py-1.5 rounded-lg text-sm font-medium text-muted hover:text-foreground hover:bg-surface-hover transition-colors"
           title={`Se déconnecter (${email})`}
         >
           Déconnexion
-        </button>
+        </SubmitButton>
       </form>
     </div>
   );

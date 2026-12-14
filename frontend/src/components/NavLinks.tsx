@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { LinkPending } from './LinkPending';
 
 /**
  * Navigation principale : en ligne dans l'en-tête sur grand écran, barre
@@ -61,11 +62,12 @@ export function NavLinks() {
               key={link.href}
               href={link.href}
               aria-current={active ? 'page' : undefined}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
                 active ? 'bg-accent-soft text-accent' : 'text-muted hover:text-foreground hover:bg-surface-hover'
               }`}
             >
               {link.label}
+              <LinkPending className="size-3.5" />
             </Link>
           );
         })}
@@ -84,11 +86,11 @@ export function NavLinks() {
                 href={link.href}
                 aria-current={active ? 'page' : undefined}
                 className={`relative flex-1 flex flex-col items-center gap-1 py-2.5 transition-colors ${
-                  active ? 'text-accent' : 'text-faint hover:text-muted'
+                  active ? 'text-accent' : 'text-faint hover:text-foreground hover:bg-surface-hover'
                 }`}
               >
                 {active && <span className="absolute top-0 inset-x-6 h-0.5 rounded-full bg-accent" />}
-                <Icon path={link.icon} />
+                <LinkPending className="size-5" idle={<Icon path={link.icon} />} />
                 <span className="text-[11px] font-medium">{link.label}</span>
               </Link>
             );

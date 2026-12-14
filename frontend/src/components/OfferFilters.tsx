@@ -5,6 +5,8 @@ import { formatEuros } from '@/lib/format';
 import { advancedFilterCount, buildOfferQueryString, type OfferListParams } from '@/lib/search-params';
 import { JobTreePicker } from './JobTreePicker';
 import { LiveFacetCounts } from './LiveFacetCounts';
+import { LinkPending } from './LinkPending';
+import { SubmitButton } from './SubmitButton';
 
 const SHEET_ID = 'offer-filters-sheet';
 
@@ -56,7 +58,7 @@ export function OfferFilters({
       </option>
     );
   };
-  const field = 'w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground';
+  const field = 'w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground transition-colors hover:border-ghost';
   const advanced = advancedFilterCount(params);
   // « Effacer » du panneau : on garde texte, région et contrat, on retire métiers et salaire.
   const clearHref = `/offers${buildOfferQueryString({ q: params.q, region: params.region, contract: params.contract })}`;
@@ -92,7 +94,7 @@ export function OfferFilters({
       <button
         type="button"
         popoverTarget={SHEET_ID}
-        className="flex items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 py-2 text-sm font-semibold text-foreground hover:border-ghost sm:col-span-2"
+        className="flex items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:border-ghost hover:bg-surface-hover sm:col-span-2"
       >
         <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4">
           <path d="M3 5h14M6 10h8M9 15h2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -105,12 +107,12 @@ export function OfferFilters({
           </span>
         )}
       </button>
-      <button
-        type="submit"
-        className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover sm:col-span-2"
+      <SubmitButton
+        pendingLabel="Recherche…"
+        className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-hover sm:col-span-2"
       >
         Rechercher
-      </button>
+      </SubmitButton>
 
       <div id={SHEET_ID} popover="auto" className="bottom-sheet" aria-labelledby={`${SHEET_ID}-title`}>
         <header className="flex items-center justify-between border-b border-border px-4 py-3">
@@ -121,7 +123,7 @@ export function OfferFilters({
             type="button"
             popoverTarget={SHEET_ID}
             popoverTargetAction="hide"
-            className="rounded-lg px-2 py-1 text-sm text-muted hover:text-foreground"
+            className="rounded-lg px-2 py-1 text-sm text-muted transition-colors hover:bg-surface-hover hover:text-foreground"
           >
             Fermer
           </button>
@@ -169,18 +171,17 @@ export function OfferFilters({
         <footer className="grid grid-cols-2 gap-2 border-t border-border px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <Link
             href={clearHref}
-            className="rounded-xl border border-border px-4 py-2.5 text-center text-sm font-semibold text-foreground hover:border-ghost"
+            className="flex items-center justify-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-ghost hover:bg-surface-hover"
           >
+            <LinkPending />
             Effacer
           </Link>
-          <button
-            type="submit"
-            className="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-hover"
-            data-facet="total"
-            data-format="button"
-          >
-            {showOffersLabel(facets?.total ?? null)}
-          </button>
+          {/* Le libellé est dans un <span> : LiveFacetCounts en réécrit le texte, la roue reste à côté. */}
+          <SubmitButton className="rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-hover">
+            <span data-facet="total" data-format="button">
+              {showOffersLabel(facets?.total ?? null)}
+            </span>
+          </SubmitButton>
         </footer>
       </div>
     </form>

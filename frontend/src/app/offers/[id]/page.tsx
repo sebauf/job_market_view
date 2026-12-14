@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { SourceNote } from '@/components/SourceNote';
 import { getOffer } from '@/lib/api';
 import { formatCompany, formatDate, formatSalaryRange } from '@/lib/format';
+import { LinkPending } from '@/components/LinkPending';
 
 /** Libellés des anomalies de salaire repérées par le pipeline (cf. pipeline/src/refine/salary.py). */
 const SALARY_FLAG_LABELS: Record<string, string> = {
@@ -48,8 +49,9 @@ export default async function OfferPage({ params }: { params: Promise<{ id: stri
           {offer.publishedAt !== null ? ` · publiée le ${formatDate(offer.publishedAt)}` : ''}
         </p>
         {offer.romeCode !== null && (
-          <Link href={`/jobs/${offer.romeCode}`} className="mt-1 inline-block text-sm text-accent hover:underline">
+          <Link href={`/jobs/${offer.romeCode}`} className="mt-1 inline-flex items-center gap-1.5 text-sm text-accent hover:underline">
             Métier : {offer.romeLabel ?? offer.romeCode} →
+            <LinkPending className="size-3.5" />
           </Link>
         )}
       </div>
