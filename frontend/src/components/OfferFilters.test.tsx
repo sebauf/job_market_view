@@ -158,6 +158,13 @@ describe('OfferFilters', () => {
     expect(screen.getByRole('button', { name: 'Afficher les offres' })).toBeInTheDocument();
   });
 
+  it('prévoit une roue dans le titre du panneau, affichée par le CSS pendant le recalcul des nombres', () => {
+    const { container } = renderFilters({}, FACETS);
+
+    const indicator = within(sheet(container)).getByRole('heading', { name: 'Filtres avancés' }).querySelector('.facet-recount-indicator');
+    expect(indicator?.querySelector('.loading-spinner')).not.toBeNull();
+  });
+
   it('les comptes en direct réécrivent le libellé du bouton sans toucher à sa roue', () => {
     const { container } = renderFilters({}, FACETS);
     const button = screen.getByRole('button', { name: 'Afficher 42 offres' });

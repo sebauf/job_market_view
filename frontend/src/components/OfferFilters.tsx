@@ -6,6 +6,7 @@ import { advancedFilterCount, buildOfferQueryString, type OfferListParams } from
 import { JobTreePicker } from './JobTreePicker';
 import { LiveFacetCounts } from './LiveFacetCounts';
 import { LinkPending } from './LinkPending';
+import { Spinner } from './Spinner';
 import { SubmitButton } from './SubmitButton';
 
 const SHEET_ID = 'offer-filters-sheet';
@@ -116,8 +117,12 @@ export function OfferFilters({
 
       <div id={SHEET_ID} popover="auto" className="bottom-sheet" aria-labelledby={`${SHEET_ID}-title`}>
         <header className="flex items-center justify-between border-b border-border px-4 py-3">
-          <h2 id={`${SHEET_ID}-title`} className="text-base font-bold">
+          <h2 id={`${SHEET_ID}-title`} className="flex items-center gap-2 text-base font-bold">
             Filtres avancés
+            {/* Visible seulement pendant le recalcul des nombres (formulaire `aria-busy`, cf. globals.css). */}
+            <span className="facet-recount-indicator text-accent">
+              <Spinner />
+            </span>
           </h2>
           <button
             type="button"

@@ -154,6 +154,18 @@ html {
 }
 
 /*
+ * Et une roue à côté du titre du panneau, pour dire que le recalcul est en
+ * cours (même règle d'apparition différée que les autres roues).
+ */
+.facet-recount-indicator {
+  display: none;
+}
+
+.offer-filters[aria-busy='true'] .facet-recount-indicator {
+  display: inline-flex;
+}
+
+/*
  * Pointeur « main » sur les boutons : Tailwind v4 rend aux boutons le
  * curseur par défaut du navigateur (flèche), si bien qu'au survol rien ne
  * distinguait un bouton d'un texte. Règle recommandée par la documentation
