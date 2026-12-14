@@ -75,6 +75,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/offers/interpret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Traduit une question en langage naturel en filtres de la liste d’offres
+         * @description Le modèle de langage local (Ollama) propose des filtres, que le backend valide : une valeur hors liste est écartée et citée dans `ignored`. Ne cherche aucune offre : le client appelle ensuite /offers avec `criteria`.
+         */
+        get: operations["OffersController_interpret"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/offers/{id}": {
         parameters: {
             query?: never;
@@ -473,6 +493,40 @@ export interface components {
             salaryMin: components["schemas"]["SalaryStepCountsResponse"];
             /** @description Si `salaryMax` valait chaque palier */
             salaryMax: components["schemas"]["SalaryStepCountsResponse"];
+        };
+        SearchCriteriaResponse: {
+            /**
+             * @description Paramètre `q` de /offers
+             * @example développeur python
+             */
+            q: string | null;
+            /**
+             * @description Code INSEE de région
+             * @example 84
+             */
+            region: string | null;
+            /** @enum {string|null} */
+            contract: "cdi" | "cdd" | "interim" | "seasonal" | "self_employed" | null;
+            /**
+             * @description Euros brut annuel temps plein
+             * @example 45000
+             */
+            salaryMin: number | null;
+            salaryMax: number | null;
+        };
+        InterpretationResponse: {
+            /** @description Question telle qu’interprétée (espaces réduits) */
+            question: string;
+            criteria: components["schemas"]["SearchCriteriaResponse"];
+            /**
+             * @description Propositions du modèle écartées par la validation, en clair
+             * @example [
+             *       "région inconnue : Lyonnais"
+             *     ]
+             */
+            ignored: string[];
+            /** @example ministral-3:3b */
+            model: string | null;
         };
         OfferDetailResponse: {
             /** @example 201ABCD */
@@ -1399,6 +1453,42 @@ export interface operations {
             };
             /** @description Paramètre de recherche invalide */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OffersController_interpret: {
+        parameters: {
+            query?: {
+                /** @description Recherche en langage naturel, au plus 300 caractères */
+                question?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterpretationResponse"];
+                };
+            };
+            /** @description Question vide ou trop longue (INVALID_QUESTION) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Modèle non configuré (ASSISTANT_DISABLED) ou sans réponse exploitable (ASSISTANT_UNAVAILABLE) */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

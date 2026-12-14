@@ -10,12 +10,36 @@ const DEFAULT_PORT = 3001;
  */
 const MIN_SECRET_LENGTH = 32;
 
+/**
+ * Modèle par défaut de la recherche en langage naturel : Ministral 3 3B
+ * (Mistral AI, Apache 2.0), quantifié Q4 par Ollama (≈ 3 Go). Choisi pour un
+ * mini-PC sans GPU (Ryzen 7 5700U, DDR4) : un 3-4B y écrit environ 10 tokens/s,
+ * un 8B deux fois moins. Remplaçable par `LLM_MODEL` sans recompiler.
+ */
+export const DEFAULT_LLM_MODEL = 'ministral-3:3b';
+/**
+ * Délai maximal d'une interprétation, en millisecondes. Le premier appel
+ * charge le modèle en mémoire (quelques secondes sur SSD) ; au-delà de 30 s,
+ * l'utilisateur est déjà reparti, mieux vaut un message d'indisponibilité.
+ */
+const DEFAULT_LLM_TIMEOUT_MS = 30_000;
+const MAX_LLM_TIMEOUT_MS = 120_000;
+
+/** Serveur Ollama de la recherche en langage naturel. */
+export interface LlmSettings {
+  /** URL de base d'Ollama, sans `/api` (`http://ollama:11434`). */
+  url: string;
+  model: string;
+  timeoutMs: number;
+}
+
 interface AppConfigValues {
   mongodbUri: string;
   mongodbDatabase: string;
   port: number;
   corsOrigins: readonly string[];
   authSecret: string;
+  llm: LlmSettings | null;
 }
 
 /**
@@ -36,6 +60,12 @@ export class AppConfig {
    * de l'utilisateur (cf. shared/infrastructure/auth/internal-token.ts).
    */
   readonly authSecret: string;
+  /**
+   * Modèle de langage local (Ollama) ; `null` quand `LLM_URL` est absente :
+   * la recherche en langage naturel répond alors 503 `ASSISTANT_DISABLED`,
+   * le reste de l'API est inchangé. Facultatif à dessein : le LLM est un plus.
+   */
+  readonly llm: LlmSettings | null;
 
   private constructor(values: AppConfigValues) {
     this.mongodbUri = values.mongodbUri;
@@ -43,6 +73,7 @@ export class AppConfig {
     this.port = values.port;
     this.corsOrigins = Object.freeze([...values.corsOrigins]);
     this.authSecret = values.authSecret;
+    this.llm = values.llm === null ? null : Object.freeze({ ...values.llm });
   }
 
   /** Émetteurs de jetons acceptés : le frontend seul. */
@@ -58,9 +89,10 @@ export class AppConfig {
     const port = readPort(reader);
     const corsOrigins = reader.list('CORS_ORIGINS');
     const authSecret = readAuthSecret(reader);
+    const llm = readLlm(reader);
     reader.assertValid();
 
-    return new AppConfig({ mongodbUri, mongodbDatabase, port, corsOrigins, authSecret });
+    return new AppConfig({ mongodbUri, mongodbDatabase, port, corsOrigins, authSecret, llm });
   }
 }
 
@@ -128,4 +160,17 @@ function readAuthSecret(reader: EnvReader): string {
     );
   }
   return secret;
+}
+
+function readLlm(reader: EnvReader): LlmSettings | null {
+  const url = reader.text('LLM_URL').replace(/\/+$/, '');
+  if (!url) return null;
+  if (!/^https?:\/\/[^/\s]+/.test(url)) reader.fail('LLM_URL doit commencer par http:// ou https://.');
+  const model = reader.text('LLM_MODEL', DEFAULT_LLM_MODEL) || DEFAULT_LLM_MODEL;
+  const rawTimeout = reader.text('LLM_TIMEOUT_MS', String(DEFAULT_LLM_TIMEOUT_MS));
+  const timeoutMs = Number(rawTimeout);
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1_000 || timeoutMs > MAX_LLM_TIMEOUT_MS) {
+    reader.fail(`LLM_TIMEOUT_MS doit être un entier entre 1000 et ${MAX_LLM_TIMEOUT_MS} (reçu « ${rawTimeout} »).`);
+  }
+  return { url, model, timeoutMs };
 }

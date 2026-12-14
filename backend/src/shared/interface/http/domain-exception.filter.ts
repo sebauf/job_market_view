@@ -5,6 +5,7 @@ import {
   DomainError,
   InvalidInputError,
   ResourceNotFoundError,
+  UnavailableError,
 } from 'src/shared/domain/domain-error';
 
 /**
@@ -34,6 +35,7 @@ export class DomainExceptionFilter implements ExceptionFilter<DomainError> {
     if (error instanceof InvalidInputError) return HttpStatus.BAD_REQUEST;
     if (error instanceof ConflictError) return HttpStatus.CONFLICT;
     if (error instanceof ResourceNotFoundError) return HttpStatus.NOT_FOUND;
+    if (error instanceof UnavailableError) return HttpStatus.SERVICE_UNAVAILABLE;
     return HttpStatus.INTERNAL_SERVER_ERROR;
   }
 }

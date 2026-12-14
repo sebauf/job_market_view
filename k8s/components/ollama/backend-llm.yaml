@@ -1,0 +1,21 @@
+# Branche le backend sur Ollama (fusion par nom de conteneur et de variable).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: job-market-backend
+spec:
+  template:
+    spec:
+      containers:
+        - name: backend
+          env:
+            - name: LLM_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: job-market-llm
+                  key: LLM_URL
+            - name: LLM_MODEL
+              valueFrom:
+                configMapKeyRef:
+                  name: job-market-llm
+                  key: LLM_MODEL

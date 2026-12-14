@@ -41,6 +41,11 @@ FRONTEND_INGRESS="job-market-frontend"
 TLS_SECRET="job-market-frontend-tls"
 MONGO_DATABASE="job_market"
 DAG_ID="job_market_full_scan"            # airflow/dags/job_market_dag.py
+# Recherche en langage naturel : composant k8s/components/ollama (facultatif).
+LLM_COMPONENT="../../components/ollama"
+LLM_MODEL_DIR="llm-model"                # sous-dossier de l'overlay
+LLM_DEPLOYMENT="job-market-ollama"
+LLM_DISABLED="-"
 ROLLOUT_TIMEOUT="180s"
 
 # Clés de job-market-secrets lues par les manifests et le DAG : un secrets.env
@@ -156,6 +161,9 @@ mongodb_uri() {  # mongodb_uri <utilisateur> <mot de passe>
 
 is_ghcr_owner() { [[ "$1" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]]; }
 is_domain()     { [[ "$1" =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ ]]; }
+# Nom de modèle Ollama : « ministral-3:3b », « qwen3:4b-instruct », « hf.co/org/modele:Q4_K_M ».
+is_llm_model()  { [[ "$1" =~ ^[a-z0-9][a-z0-9._/-]*(:[A-Za-z0-9._-]+)?$ ]]; }
+llm_enabled()   { [[ -n "$LLM_MODEL" && "$LLM_MODEL" != "$LLM_DISABLED" ]]; }
 
 # --- Lecture du cluster ------------------------------------------------------
 kube() { kubectl -n "$NAMESPACE" "$@"; }
@@ -181,6 +189,7 @@ load_saved_answers() {
   IMAGE_TAG="main"
   DOMAIN=""
   TLS_ISSUER=""
+  LLM_MODEL="$LLM_DISABLED"
   if [[ -f "$CONF_FILE" ]]; then
     # shellcheck source=/dev/null
     source "$CONF_FILE"
@@ -231,6 +240,18 @@ ask_deployment_answers() {
   is_domain "$DOMAIN" || die "Domaine invalide : « $DOMAIN » (nom DNS en minuscules, sans https:// ni chemin)."
 
   ask_tls_issuer
+  ask_llm_model
+}
+
+# Modèle de langage local (Ollama dans le cluster) pour la recherche en
+# langage naturel. Désactivé par défaut : il occupe 3 à 6 Go de RAM et du CPU
+# sur le même nœud que MongoDB et Airflow. Pour un mini-PC sans GPU, un
+# modèle de 3 à 4 milliards de paramètres (ministral-3:3b).
+ask_llm_model() {
+  ask LLM_MODEL "Modèle de langage local pour la recherche en langage naturel (ex. ministral-3:3b ; '$LLM_DISABLED' = désactivé)" \
+    "${LLM_MODEL:-$LLM_DISABLED}"
+  llm_enabled || return 0
+  is_llm_model "$LLM_MODEL" || die "Modèle invalide : « $LLM_MODEL » (nom Ollama, ex. ministral-3:3b)."
 }
 
 # cert-manager présent : on propose de lui faire émettre le certificat. Sinon
@@ -266,6 +287,7 @@ GITHUB_OWNER=${GITHUB_OWNER}
 IMAGE_TAG=${IMAGE_TAG}
 DOMAIN=${DOMAIN}
 TLS_ISSUER=${TLS_ISSUER}
+LLM_MODEL=${LLM_MODEL}
 EOF
 }
 
@@ -394,6 +416,20 @@ images:
   - name: ghcr.io/REPLACE_GITHUB_OWNER/job_market_view-frontend
     newName: ghcr.io/${GITHUB_OWNER}/job_market_view-frontend
     newTag: "${IMAGE_TAG}"
+EOF
+  # Le composant déploie Ollama et branche le backend dessus ; le modèle choisi
+  # remplace le sien par un second composant, local (cf. render_llm_model) :
+  # les générateurs de l'overlay passent avant ses composants et ne
+  # pourraient pas fusionner une ConfigMap que le composant n'a pas encore créée.
+  if llm_enabled; then
+    cat <<EOF
+
+components:
+  - ${LLM_COMPONENT}
+  - ${LLM_MODEL_DIR}
+EOF
+  fi
+  cat <<EOF
 
 patches:
   - target:
@@ -420,9 +456,29 @@ EOF
   fi
 }
 
+# Composant local de l'overlay : le modèle choisi dans la ConfigMap du composant Ollama.
+render_llm_model() {
+  cat <<EOF
+# Généré par k8s/install.sh — non commité, régénéré à chaque exécution.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+configMapGenerator:
+  - name: job-market-llm
+    behavior: merge
+    literals:
+      - LLM_MODEL=${LLM_MODEL}
+EOF
+}
+
 write_overlay() {
   info "Étape 4 — Overlay k8s/overlays/local/"
   mkdir -p "$OVERLAY_DIR"
+  rm -rf "${OVERLAY_DIR:?}/${LLM_MODEL_DIR}"
+  if llm_enabled; then
+    mkdir -p "$OVERLAY_DIR/$LLM_MODEL_DIR"
+    render_llm_model > "$OVERLAY_DIR/$LLM_MODEL_DIR/kustomization.yaml"
+  fi
   render_overlay > "$OVERLAY_DIR/kustomization.yaml"
   info "Overlay écrit dans $OVERLAY_DIR/kustomization.yaml"
 }
@@ -437,6 +493,11 @@ print_summary() {
     echo "  HTTPS            : certificat cert-manager ($TLS_ISSUER)"
   else
     echo "  HTTPS            : terminé en amont du cluster"
+  fi
+  if llm_enabled; then
+    echo "  Modèle de langage: $LLM_MODEL (Ollama dans le cluster, téléchargé au premier démarrage)"
+  else
+    echo "  Modèle de langage: désactivé (recherche en langage naturel éteinte)"
   fi
   echo "  secrets.env      : $SECRETS_STATUS"
 }
@@ -468,6 +529,12 @@ restart_deployments() {
     kube rollout status deployment "$deployment" --timeout="$ROLLOUT_TIMEOUT" \
       || warn "$deployment pas prêt dans le délai : kubectl -n $NAMESPACE describe deployment $deployment"
   done
+  if llm_enabled; then
+    # Premier démarrage : téléchargement du modèle (≈ 3 Go), souvent plus long
+    # que le délai des autres Pods. Le backend répond 503 en attendant.
+    kube rollout status deployment "$LLM_DEPLOYMENT" --timeout="$ROLLOUT_TIMEOUT" \
+      || warn "$LLM_DEPLOYMENT pas encore prêt (téléchargement du modèle ?) : kubectl -n $NAMESPACE logs deployment/$LLM_DEPLOYMENT"
+  fi
 }
 
 # Le DAG appartient à l'Airflow d'item_scrapper : on lit seulement quel digest

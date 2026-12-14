@@ -27,6 +27,7 @@ export type OfferSummary = Schemas['OfferSummaryResponse'];
 export type OfferDetail = Schemas['OfferDetailResponse'];
 export type OfferSearchResult = Schemas['OfferSearchResponse'];
 export type OfferFacets = Schemas['OfferFacetsResponse'];
+export type Interpretation = Schemas['InterpretationResponse'];
 export type Salary = Schemas['SalaryResponse'];
 export type ContractShare = Schemas['ContractShareResponse'];
 export type MarketOverview = Schemas['MarketOverviewResponse'];
@@ -231,6 +232,15 @@ export function searchOffers(queryString: string): Promise<OfferSearchResult> {
  */
 export function getOfferFacets(queryString: string): Promise<OfferFacets> {
   return request(`/offers/facets${queryString}`);
+}
+
+/**
+ * Filtres déduits d'une question en langage naturel par le modèle local du
+ * backend (`ApiError` 503 s'il est éteint ou muet, 400 si la question est
+ * vide ou trop longue). Ne cherche aucune offre.
+ */
+export function interpretQuestion(question: string): Promise<Interpretation> {
+  return request(`/offers/interpret${query({ question })}`);
 }
 
 /** `null` si l'offre est inconnue ou l'identifiant mal formé — les autres erreurs remontent. */

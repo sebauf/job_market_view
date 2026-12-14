@@ -3,6 +3,10 @@ import { authAs, closeApp, createTestApp, jsonOf } from 'src/testing/http';
 import { OfferReadModel } from '../application/ports/offer.read-model';
 import { GetOfferFacetsQuery } from '../application/queries/get-offer-facets.query';
 import { GetOfferQuery } from '../application/queries/get-offer.query';
+import { InterpretQuestionQuery } from '../application/queries/interpret-question.query';
+import { QuestionInterpreter } from '../application/ports/question-interpreter';
+import { DisabledQuestionInterpreter } from '../infrastructure/ollama-question-interpreter';
+import { CLOCK } from 'src/shared/infrastructure/clock/clock';
 import { SearchOffersQuery } from '../application/queries/search-offers.query';
 import { FakeOfferReadModel } from '../testing/fakes';
 import { OffersController } from './offers.controller';
@@ -14,12 +18,25 @@ import { OffersController } from './offers.controller';
 describe('Offers — API', () => {
   let app: NestFastifyApplication;
   let offers: FakeOfferReadModel;
+  let interpreter: QuestionInterpreter;
 
   beforeEach(async () => {
     offers = new FakeOfferReadModel();
+    interpreter = {
+      model: 'faux-modele',
+      interpret: () => Promise.resolve({ keywords: 'serveur', region: 'Bretagne', contract: 'cdd' }),
+    };
     app = await createTestApp({
       controllers: [OffersController],
-      providers: [SearchOffersQuery, GetOfferQuery, GetOfferFacetsQuery, { provide: OfferReadModel, useValue: offers }],
+      providers: [
+        SearchOffersQuery,
+        GetOfferQuery,
+        GetOfferFacetsQuery,
+        InterpretQuestionQuery,
+        { provide: OfferReadModel, useValue: offers },
+        { provide: QuestionInterpreter, useFactory: () => interpreter },
+        { provide: CLOCK, useValue: () => new Date('2026-12-14T10:00:00Z') },
+      ],
     });
   });
 
@@ -93,5 +110,59 @@ describe('Offers — API', () => {
 
     expect(response.statusCode).toBe(400);
     expect(jsonOf<{ code: string }>(response).code).toBe('INVALID_ROME_CODE');
+  });
+
+  describe('GET /offers/interpret', () => {
+    it('rend les filtres validés, pas des offres', async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/offers/interpret?question=${encodeURIComponent('CDD de serveur en Bretagne')}`,
+        headers: authAs(),
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(jsonOf(response)).toEqual({
+        question: 'CDD de serveur en Bretagne',
+        criteria: { q: 'serveur', region: '53', contract: 'cdd', salaryMin: null, salaryMax: null },
+        ignored: [],
+        model: 'faux-modele',
+      });
+      expect(offers.lastSearch).toBeNull();
+    });
+
+    it('refuse une question vide (400)', async () => {
+      const response = await app.inject({ method: 'GET', url: '/api/v1/offers/interpret?question=', headers: authAs() });
+
+      expect(response.statusCode).toBe(400);
+      expect(jsonOf<{ code: string }>(response).code).toBe('INVALID_QUESTION');
+    });
+
+    it('répond 503 quand le modèle n’est pas configuré', async () => {
+      interpreter = new DisabledQuestionInterpreter();
+      await closeApp(app);
+      app = await createTestApp({
+        controllers: [OffersController],
+        providers: [
+          SearchOffersQuery,
+          GetOfferQuery,
+          GetOfferFacetsQuery,
+          InterpretQuestionQuery,
+          { provide: OfferReadModel, useValue: offers },
+          { provide: QuestionInterpreter, useValue: interpreter },
+          { provide: CLOCK, useValue: () => new Date('2026-12-14T10:00:00Z') },
+        ],
+      });
+
+      const response = await app.inject({ method: 'GET', url: '/api/v1/offers/interpret?question=x', headers: authAs() });
+
+      expect(response.statusCode).toBe(503);
+      expect(jsonOf<{ code: string }>(response).code).toBe('ASSISTANT_DISABLED');
+    });
+
+    it('exige une session', async () => {
+      const response = await app.inject({ method: 'GET', url: '/api/v1/offers/interpret?question=x' });
+
+      expect(response.statusCode).toBe(401);
+    });
   });
 });

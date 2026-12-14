@@ -1,0 +1,23 @@
+# Recherche en langage naturel : un serveur Ollama dans le cluster, et le
+# backend branché dessus. Facultatif — ajouté à l'overlay par k8s/install.sh
+# quand un modèle est choisi (question « Modèle de langage local »).
+#
+# Sans ce composant, LLM_URL est absente : le backend répond 503
+# ASSISTANT_DISABLED à /offers/interpret et le reste de l'appli est inchangé.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+resources:
+  - ollama.yaml
+
+# Le nom porte un suffixe de hachage : changer de modèle redémarre le backend
+# et Ollama, qui télécharge alors le nouveau.
+configMapGenerator:
+  - name: job-market-llm
+    literals:
+      - LLM_URL=http://job-market-ollama:11434
+      # Remplacé par l'overlay (install.sh) ; défaut du backend, cf. backend/src/config/app-config.ts.
+      - LLM_MODEL=ministral-3:3b
+
+patches:
+  - path: backend-llm.yaml

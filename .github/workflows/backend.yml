@@ -12,12 +12,16 @@ on:
     tags: ['v*.*.*']
     paths:
       - 'backend/**'
+      # Table des régions dont le backend tient une copie (region-names.spec.ts).
+      - 'pipeline/src/refine/regions.py'
       - '.github/workflows/backend.yml'
       - '.github/workflows/docker-image.yml'
   pull_request:
     branches: [main]
     paths:
       - 'backend/**'
+      # Table des régions dont le backend tient une copie (region-names.spec.ts).
+      - 'pipeline/src/refine/regions.py'
       - '.github/workflows/backend.yml'
       - '.github/workflows/docker-image.yml'
   workflow_dispatch:

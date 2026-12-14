@@ -9,6 +9,15 @@ import { LiveFacetCounts } from './LiveFacetCounts';
 const SHEET_ID = 'offer-filters-sheet';
 
 /**
+ * Paliers proposés, plus la borne en cours si elle n'en est pas un (salaire
+ * déduit d'une question, URL partagée) : sans elle, la liste afficherait
+ * « Sans minimum » et la recherche suivante perdrait la borne en silence.
+ */
+export function salaryChoices(steps: readonly number[], current: number | null): number[] {
+  return current === null || steps.includes(current) ? [...steps] : [...steps, current].sort((a, b) => a - b);
+}
+
+/**
  * Filtres de la liste d'offres : un simple formulaire GET vers `/offers`. Pas
  * de JavaScript client — l'URL porte la recherche, se partage et revient avec
  * le bouton « précédent ». La page repart à 1 à chaque nouvelle recherche.
@@ -129,14 +138,18 @@ export function OfferFilters({
                 <span className="text-xs text-muted">Au moins</span>
                 <select name="salaryMin" defaultValue={params.salaryMin ?? ''} className={field}>
                   {countedOption('salaryMin', '', 'Sans minimum')}
-                  {filters.salarySteps.map((step) => countedOption('salaryMin', String(step), formatEuros(step)))}
+                  {salaryChoices(filters.salarySteps, params.salaryMin).map((step) =>
+                    countedOption('salaryMin', String(step), formatEuros(step)),
+                  )}
                 </select>
               </label>
               <label>
                 <span className="text-xs text-muted">Au plus</span>
                 <select name="salaryMax" defaultValue={params.salaryMax ?? ''} className={field}>
                   {countedOption('salaryMax', '', 'Sans maximum')}
-                  {filters.salarySteps.map((step) => countedOption('salaryMax', String(step), formatEuros(step)))}
+                  {salaryChoices(filters.salarySteps, params.salaryMax).map((step) =>
+                    countedOption('salaryMax', String(step), formatEuros(step)),
+                  )}
                 </select>
               </label>
             </div>

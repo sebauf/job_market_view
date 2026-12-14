@@ -17,6 +17,7 @@ npm test                           # Jest — domaine, queries, API HTTP, sans b
 |---|---|
 | `GET /offers?q&rome&region&contract&salaryMin&salaryMax&page&pageSize` | offres **ouvertes**, les plus récentes d'abord (`q` : recherche plein texte française ; `rome` : codes de tout niveau séparés par des virgules ; `salaryMin`/`salaryMax` : fourchette, cf. règles) |
 | `GET /offers/facets?q&rome&region&contract&salaryMin&salaryMax` | nombre d'offres que donnerait chaque choix des filtres (métiers, régions, contrats, paliers de salaire), les autres filtres restant tels quels, et total de la recherche |
+| `GET /offers/interpret?question=` | recherche en langage naturel : le modèle local (Ollama) traduit la question en filtres de `/offers` (`q`, `region`, `contract`, `salaryMin`, `salaryMax`), validés par le backend ; propositions écartées dans `ignored`. 503 `ASSISTANT_DISABLED` sans `LLM_URL`, `ASSISTANT_UNAVAILABLE` si le modèle ne répond pas (cf. « Recherche en langage naturel ») |
 | `GET /offers/:id` | détail d'une offre, ouverte ou fermée, avec lien France Travail |
 | `GET /market/overview?rome&region` | offres ouvertes, publiées et fermées sur 7 jours, salaire médian, répartition des contrats, date des données |
 | `GET /market/jobs?region&limit` | métiers ROME classés par offres ouvertes |
@@ -86,6 +87,35 @@ Paramètre inconnu ou mal formé → 400 avec un `code` stable (`INVALID_ROME_CO
   libellés de `rome_referential` (recopié chaque nuit par le pipeline depuis
   l'API ROME 4.0), à défaut celui des offres, à défaut le code. Seuls les
   nœuds ayant au moins une offre ouverte figurent.
+
+## Recherche en langage naturel
+
+« CDI de développeur Python à Lyon, au moins 45k » devient
+`q=développeur python&region=84&contract=cdi&salaryMin=45000`. Le frontend
+redirige ensuite vers la liste filtrée : l'utilisateur voit des filtres
+ordinaires, qu'il corrige s'il le faut.
+
+- **Modèle local** : Ollama (`LLM_URL`, `LLM_MODEL`, défaut `ministral-3:3b`),
+  déployé par le composant `k8s/components/ollama` si `k8s/install.sh` en
+  reçoit un. CPU seul : un modèle de 3 à 4 milliards de paramètres quantifié
+  Q4 (≈ 3 Go) écrit ≈ 10 tokens/s sur un Ryzen 7 5700U ; une question coûte
+  ≈ 500 tokens lus et ≈ 60 écrits, soit quelques secondes une fois le modèle
+  chargé (le premier appel après 30 min d'inactivité le recharge).
+- **Sortie contrainte** : schéma JSON (`INTERPRETATION_SCHEMA`) traduit en
+  grammaire par Ollama ; régions et contrats y sont des listes fermées.
+  Température 0 : même question, mêmes filtres.
+- **Le modèle ne décide de rien** : sa réponse repasse par
+  `toSearchCriteria` (`modules/offers/domain/natural-search.ts`), fonctions
+  pures. Région inconnue, contrat hors liste, salaire invraisemblable :
+  écartés et cités dans `ignored`. Un montant sous 1 000 est lu en milliers
+  (« 45 » → 45 000), de 1 000 à 10 000 comme mensuel (× 12) — un brut
+  annuel temps plein ne descend pas sous le SMIC.
+- **Cache** : une heure par question (casse et accents ignorés) ; la réponse
+  ne dépend pas des offres.
+- **Mesure** : chaque appel journalise sa durée et ses tokens lus et écrits
+  (jamais la question) : `kubectl logs deployment/job-market-backend | grep interprétation`.
+- **Régions** : `shared/domain/region-names.ts`, copie de la table du
+  pipeline (`pipeline/src/refine/regions.py`, propriétaire), vérifiée par test.
 
 ## Photographie quotidienne (`market_stats_daily`)
 
