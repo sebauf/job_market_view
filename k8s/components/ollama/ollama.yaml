@@ -1,11 +1,14 @@
 # Serveur de modèles de langage (Ollama, llama.cpp en dessous), CPU seul.
 #
 # Dimensionné pour un mini-PC sans GPU (Ryzen 7 5700U, 8 cœurs / 16 fils,
-# DDR4) partagé avec MongoDB et Airflow : une requête à la fois, un seul
-# modèle chargé, 6 fils de calcul au plus. Un modèle de 3 à 4 milliards de
-# paramètres quantifié Q4 occupe ≈ 3 Go et écrit ≈ 10 tokens/s ; interpréter
-# une question (≈ 500 tokens lus, ≈ 60 écrits) prend quelques secondes une
-# fois le modèle chargé.
+# DDR4, 15 Gio) partagé avec MongoDB (≈ 6,4 Gio) et Airflow (≈ 2 Gio) : une
+# requête à la fois, un seul modèle chargé, 6 fils de calcul au plus.
+#
+# Mémoire : un modèle de 3 milliards de paramètres (ministral-3:3b, ≈ 3 Go
+# chargé) **ne tient pas** sur ce nœud — constaté en production, il ne
+# restait plus que < 1 Gio et le noyau a tué k3s-server. Le défaut est donc
+# un 1,5B (qwen2.5:1.5b, ≈ 1,2 Gio chargé) sous une limite de 2 560 Mi,
+# réglable par k8s/install.sh (question « Limite mémoire d'Ollama »).
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -14,7 +17,7 @@ spec:
   accessModes: [ReadWriteOnce]
   resources:
     requests:
-      # Un modèle 3-4B Q4 ≈ 3 Go ; marge pour en essayer un second.
+      # Un modèle 1,5B Q4 ≈ 1 Go ; marge pour en essayer d'autres.
       storage: 15Gi
 ---
 apiVersion: apps/v1
@@ -36,8 +39,7 @@ spec:
     spec:
       containers:
         - name: ollama
-          # Version figée : un modèle récent peut exiger un Ollama récent
-          # (Ministral 3 : 0.13.1 au moins).
+          # Version figée : un modèle récent peut exiger un Ollama récent.
           image: ollama/ollama:0.40.22
           # Sert l'API, puis télécharge le modèle s'il manque (sans effet
           # s'il est déjà sur le volume). Le Pod n'est prêt qu'ensuite.
@@ -71,12 +73,15 @@ spec:
           resources:
             requests:
               cpu: "500m"
-              memory: "1Gi"
+              memory: "512Mi"
             limits:
               # 6 des 16 fils du 5700U : MongoDB et Airflow gardent de la marge.
               cpu: "6"
-              # Modèle 3-4B Q4 (≈ 3 Go) + cache KV (contexte de 2 048 tokens) + marge.
-              memory: "6Gi"
+              # Modèle 1,5B Q4 (≈ 1,2 Gio chargé) + cache KV (contexte de
+              # 2 048 tokens) + marge. Remplacée par l'overlay d'install.sh
+              # (LLM_MEMORY_LIMIT) ; à ne jamais fixer au-delà de la mémoire
+              # libre du nœud, sinon c'est le noyau qui tue, pas Kubernetes.
+              memory: "2560Mi"
           # Ollama répond « Ollama is running » sur / dès que le serveur écoute.
           livenessProbe:
             httpGet:

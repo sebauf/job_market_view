@@ -525,7 +525,7 @@ export interface components {
              *     ]
              */
             ignored: string[];
-            /** @example ministral-3:3b */
+            /** @example qwen2.5:1.5b */
             model: string | null;
         };
         OfferDetailResponse: {

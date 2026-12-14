@@ -56,7 +56,7 @@ describe('AppConfig', () => {
   it('lit le modèle de langage, avec modèle et délai par défaut', () => {
     const config = AppConfig.fromEnv({ ...validEnv, LLM_URL: ' http://ollama:11434/ ' });
 
-    expect(config.llm).toEqual({ url: 'http://ollama:11434', model: 'ministral-3:3b', timeoutMs: 30_000 });
+    expect(config.llm).toEqual({ url: 'http://ollama:11434', model: 'qwen2.5:1.5b', timeoutMs: 30_000 });
   });
 
   it('accepte un autre modèle et un autre délai', () => {

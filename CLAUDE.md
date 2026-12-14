@@ -41,7 +41,8 @@ mêmes conventions :
   GitHub Actions, déploiement manuel `kubectl apply -k`, comme item_scrapper.
 - **LLM local** (facultatif) : Ollama dans le cluster, CPU seul
   (`k8s/components/ollama`, ajouté par `install.sh` si on choisit un modèle,
-  défaut `ministral-3:3b`). Sert la recherche en langage naturel : le backend
+  défaut `qwen2.5:1.5b` sous une limite de 2 560 Mi, toutes deux demandées
+  par `install.sh` ; un 3B ne tient pas sur le nœud). Sert la recherche en langage naturel : le backend
   (`GET /offers/interpret`) fait traduire une question en filtres de
   `/offers`, puis les valide lui-même — le modèle ne décide d'aucune requête.
   Sans `LLM_URL`, la route répond 503 et le reste marche.

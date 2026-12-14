@@ -17,7 +17,7 @@ configMapGenerator:
     literals:
       - LLM_URL=http://job-market-ollama:11434
       # Remplacé par l'overlay (install.sh) ; défaut du backend, cf. backend/src/config/app-config.ts.
-      - LLM_MODEL=ministral-3:3b
+      - LLM_MODEL=qwen2.5:1.5b
 
 patches:
   - path: backend-llm.yaml

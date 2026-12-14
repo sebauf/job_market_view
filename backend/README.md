@@ -95,15 +95,26 @@ Paramètre inconnu ou mal formé → 400 avec un `code` stable (`INVALID_ROME_CO
 redirige ensuite vers la liste filtrée : l'utilisateur voit des filtres
 ordinaires, qu'il corrige s'il le faut.
 
-- **Modèle local** : Ollama (`LLM_URL`, `LLM_MODEL`, défaut `ministral-3:3b`),
+- **Modèle local** : Ollama (`LLM_URL`, `LLM_MODEL`, défaut `qwen2.5:1.5b`),
   déployé par le composant `k8s/components/ollama` si `k8s/install.sh` en
-  reçoit un. CPU seul : un modèle de 3 à 4 milliards de paramètres quantifié
-  Q4 (≈ 3 Go) écrit ≈ 10 tokens/s sur un Ryzen 7 5700U ; une question coûte
-  ≈ 500 tokens lus et ≈ 60 écrits, soit quelques secondes une fois le modèle
-  chargé (le premier appel après 30 min d'inactivité le recharge).
+  reçoit un, sous une limite mémoire elle aussi demandée par `install.sh`
+  (défaut 2 560 Mi). CPU seul, nœud de 15 Gio partagé avec MongoDB
+  (≈ 6,4 Gio) et Airflow (≈ 2 Gio) : un 1,5B Q4 tient en ≈ 1,2 Gio chargé ;
+  un 3B (≈ 3 Gio) **ne tient pas** — en production, la mémoire libre est
+  tombée sous 1 Gio et le noyau a tué k3s-server. Une question coûte
+  ≈ 500 tokens lus et ≈ 60 écrits (le premier appel après 30 min
+  d'inactivité recharge le modèle).
 - **Sortie contrainte** : schéma JSON (`INTERPRETATION_SCHEMA`) traduit en
   grammaire par Ollama ; régions et contrats y sont des listes fermées.
   Température 0 : même question, mêmes filtres.
+- **Filtres inventés** : un petit modèle en ajoute que la question ne dit
+  pas (« infirmier en Bretagne » → indépendant). Région, contrat et salaire
+  ne sont gardés que si la question les cite (`question-clues.ts` : nom ou
+  autre nom de région, ville connue, mot du contrat, montant). Une région ou
+  un salaire que la question donne sans ambiguïté remplace celui du modèle
+  (« boulanger à Lyon au moins 2000 euros » → 84, 24 000 €) ; le reste va
+  dans `ignored`. Une ville absente de la liste fait perdre le filtre de
+  région, jamais en inventer un.
 - **Le modèle ne décide de rien** : sa réponse repasse par
   `toSearchCriteria` (`modules/offers/domain/natural-search.ts`), fonctions
   pures. Région inconnue, contrat hors liste, salaire invraisemblable :
