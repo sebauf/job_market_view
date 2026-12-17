@@ -47,6 +47,7 @@ from src.clock import naive_utc_now
 from src.collect.store import OPEN
 from src.france_travail.errors import ApiUnavailableError
 from src.refine.regions import DEPARTEMENT_NAMES
+from src.sources import FRANCE_TRAVAIL_ONLY
 
 log = logging.getLogger(__name__)
 
@@ -189,7 +190,7 @@ def refresh_hiring_companies(db: Database, client, now: datetime, couples_per_ru
     """Nos employeurs par couple, puis un lot de comptes La Bonne Boite à relire."""
     eligible = eligible_couples(db)
     open_offers = db.offers.find(
-        {"status": OPEN},
+        {"status": OPEN, **FRANCE_TRAVAIL_ONLY},
         {"payload.romeCode": 1, "normalized.location.departementCode": 1, "normalized.company": 1},
     )
     sync_couples(db, eligible, publisher_counts(open_offers), now)

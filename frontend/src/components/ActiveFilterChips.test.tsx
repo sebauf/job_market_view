@@ -52,4 +52,10 @@ describe('salaryRangeLabel', () => {
   ])('%p – %p → %p', (min, max, expected) => {
     expect(salaryRangeLabel(min, max)?.replace(/ | /g, ' ') ?? null).toBe(expected);
   });
+
+  it('retire la source d’un toucher', () => {
+    render(<ActiveFilterChips params={parseOfferListParams({ q: 'tri', source: 'adzuna' })} labels={LABELS} />);
+
+    expect(screen.getByRole('link', { name: /Source : Adzuna/ })).toHaveAttribute('href', '/offers?q=tri');
+  });
 });

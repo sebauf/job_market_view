@@ -15,10 +15,10 @@ npm test                           # Jest — domaine, queries, API HTTP, sans b
 
 | Route | Contenu |
 |---|---|
-| `GET /offers?q&rome&region&contract&salaryMin&salaryMax&page&pageSize` | offres **ouvertes**, les plus récentes d'abord (`q` : recherche plein texte française ; `rome` : codes de tout niveau séparés par des virgules ; `salaryMin`/`salaryMax` : fourchette, cf. règles) |
-| `GET /offers/facets?q&rome&region&contract&salaryMin&salaryMax` | nombre d'offres que donnerait chaque choix des filtres (métiers, régions, contrats, paliers de salaire), les autres filtres restant tels quels, et total de la recherche |
+| `GET /offers?q&rome&region&contract&salaryMin&salaryMax&source&page&pageSize` | offres **ouvertes** de toutes les sources (France Travail, Adzuna, Choisir le service public), les plus récentes d'abord, chacune avec sa `source` (`q` : recherche plein texte française ; `rome` : codes de tout niveau séparés par des virgules ; `salaryMin`/`salaryMax` : fourchette, cf. règles ; `source` : une seule source). Les doublons d'une autre source (`status: duplicate`, `pipeline/src/refine/deduplicate.py`) n'y sont pas |
+| `GET /offers/facets?q&rome&region&contract&salaryMin&salaryMax&source` | nombre d'offres que donnerait chaque choix des filtres (métiers, régions, contrats, sources, paliers de salaire), les autres filtres restant tels quels, et total de la recherche |
 | `GET /offers/interpret?question=` | recherche en langage naturel : le modèle local (Ollama) traduit la question en filtres de `/offers` (`q`, `region`, `contract`, `salaryMin`, `salaryMax`), validés par le backend ; propositions écartées dans `ignored`. 503 `ASSISTANT_DISABLED` sans `LLM_URL`, `ASSISTANT_UNAVAILABLE` si le modèle ne répond pas (cf. « Recherche en langage naturel ») |
-| `GET /offers/:id` | détail d'une offre, ouverte ou fermée, avec lien France Travail |
+| `GET /offers/:id` | détail d'une offre, ouverte ou fermée, avec le lien vers sa source (`offerUrl` : France Travail, annonce Adzuna, recherche par référence sur Choisir le service public) ; identifiants préfixés hors France Travail (`adzuna-…`, `csp-…`) |
 | `GET /market/overview?rome&region` | offres ouvertes, publiées et fermées sur 7 jours, salaire médian, répartition des contrats, date des données |
 | `GET /market/jobs?region&limit` | métiers ROME classés par offres ouvertes |
 | `GET /market/salary-trend?rome&region` | salaire médian par mois de publication, 12 mois |
@@ -42,6 +42,13 @@ Paramètre inconnu ou mal formé → 400 avec un `code` stable (`INVALID_ROME_CO
 `INVALID_OFFER_SEARCH`…) ; offre inconnue → 404 `OFFER_NOT_FOUND`.
 
 ## Règles de calcul
+
+- **Sources** : la liste d'offres montre toutes les sources ; **tous les
+  indicateurs du marché (`/market/*`) ne comptent que France Travail**
+  (`FRANCE_TRAVAIL_ONLY`, `modules/market/infrastructure/market.stages.ts`,
+  même règle que la photographie du pipeline) : seule source balayée en
+  entier chaque jour. Une offre sans champ `source` (collectée avant l'ajout
+  des autres sources) est de France Travail.
 
 - **Salaire** : brut annuel équivalent temps plein (35 h) retenu par le
   pipeline, milieu de la fourchette (`normalized.comparableSalary.mid`). Sont

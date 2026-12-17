@@ -61,6 +61,9 @@ export const REQUIRED_INDEXES: readonly IndexDefinition[] = [
   // index multiclé ne peut jamais couvrir une lecture : c'est pourquoi le
   // salaire y figure par le champ plat `comparableSalary` du pipeline, et non
   // par les drapeaux (`normalized.salary.flags`, un tableau).
+  // `source` en dernier : les comptes par source et le filtre par source
+  // restent couverts, et les lectures qui ne filtrent pas sur la source
+  // gardent les mêmes bornes sur les champs précédents.
   {
     collection: 'offers',
     keys: {
@@ -71,9 +74,10 @@ export const REQUIRED_INDEXES: readonly IndexDefinition[] = [
       'normalized.comparableSalary.min': 1,
       'normalized.comparableSalary.max': 1,
       'payload.romeLibelle': 1,
+      source: 1,
     },
-    name: 'offer_facets',
-    reason: 'arbre des métiers et comptes des filtres lus dans l’index seul',
+    name: 'offer_facets_source',
+    reason: 'arbre des métiers et comptes des filtres (source comprise) lus dans l’index seul',
   },
   {
     collection: 'offers',
@@ -120,6 +124,7 @@ export const REQUIRED_INDEXES: readonly IndexDefinition[] = [
 export const OBSOLETE_INDEXES: readonly { collection: string; name: string; replacedBy: string }[] = [
   { collection: 'offers', name: 'status_dateCreation', replacedBy: 'status_dateCreation_id' },
   { collection: 'offers', name: 'status_region_dateCreation', replacedBy: 'status_region_dateCreation_id' },
+  { collection: 'offers', name: 'offer_facets', replacedBy: 'offer_facets_source' },
 ];
 
 /**

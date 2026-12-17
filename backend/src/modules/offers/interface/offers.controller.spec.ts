@@ -88,7 +88,7 @@ describe('Offers — API', () => {
     const response = await app.inject({ method: 'GET', url: '/api/v1/offers/201ABCD', headers: authAs() });
 
     expect(response.statusCode).toBe(200);
-    expect(jsonOf<{ franceTravailUrl: string }>(response).franceTravailUrl).toContain('201ABCD');
+    expect(jsonOf<{ offerUrl: string }>(response).offerUrl).toContain('201ABCD');
   });
 
   it('renvoie les comptes par choix de filtre, paliers de salaire de l’app compris', async () => {

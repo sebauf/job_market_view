@@ -94,7 +94,11 @@ describe('OfferId', () => {
     expect(OfferId.create('201BXYZ').value).toBe('201BXYZ');
   });
 
-  it.each([[''], ['abc$'], ['{"$gt":""}'], ['a'.repeat(21)], [undefined]])('refuse %p', (raw) => {
+  it.each([['adzuna-4950123456'], ['csp-29a2311a369238c3']])('accepte l’identifiant préfixé d’une autre source %p', (raw) => {
+    expect(OfferId.create(raw).value).toBe(raw);
+  });
+
+  it.each([[''], ['abc$'], ['-abc'], ['{"$gt":""}'], ['a'.repeat(41)], [undefined]])('refuse %p', (raw) => {
     expect(() => OfferId.create(raw)).toThrow(/Identifiant d'offre invalide/);
   });
 });

@@ -57,16 +57,18 @@ export class MongoOfferReadModel extends OfferReadModel {
   }
 
   /**
-   * Six requêtes en parallèle (total, métiers, régions, contrats, deux bornes
-   * de salaire), chacune servie par l'index couvrant `offer_facets`.
+   * Sept requêtes en parallèle (total, métiers, régions, contrats, sources,
+   * deux bornes de salaire), chacune servie par l'index couvrant
+   * `offer_facets_source`.
    */
   facets(search: OfferSearch, salarySteps: readonly number[]): Promise<OfferFacetsView> {
     return this.facetsCache.get(`${search.criteriaKey}|${salarySteps.join(',')}`, async () => {
-      const [total, rome, region, contract, salaryMin, salaryMax] = await Promise.all([
+      const [total, rome, region, contract, source, salaryMin, salaryMax] = await Promise.all([
         this.offers.countDocuments(offerSearchFilter(search)),
         this.offers.aggregate(countByPipeline(search, 'rome')).toArray(),
         this.offers.aggregate(countByPipeline(search, 'region')).toArray(),
         this.offers.aggregate(countByPipeline(search, 'contract')).toArray(),
+        this.offers.aggregate(countByPipeline(search, 'source')).toArray(),
         this.offers.aggregate(salaryStepsPipeline(search, 'salaryMin', salarySteps)).toArray(),
         this.offers.aggregate(salaryStepsPipeline(search, 'salaryMax', salarySteps)).toArray(),
       ]);
@@ -75,6 +77,7 @@ export class MongoOfferReadModel extends OfferReadModel {
         rome: toValueCounts(rome),
         region: toValueCounts(region),
         contract: toValueCounts(contract),
+        source: toValueCounts(source),
         salaryMin: toStepCounts(salaryMin[0], salarySteps),
         salaryMax: toStepCounts(salaryMax[0], salarySteps),
       };

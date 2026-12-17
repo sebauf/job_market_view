@@ -63,6 +63,7 @@ REQUIRED_SECRET_KEYS=(
   MONGODB_URI FT_CLIENT_ID FT_CLIENT_SECRET
   BACKEND_AUTH_SECRET AUTH_SECRET AUTH_GOOGLE_ID AUTH_GOOGLE_SECRET
   AUTH_ALLOWED_EMAILS AUTH_URL
+  ADZUNA_APP_ID ADZUNA_APP_KEY
 )
 
 # --- Affichage -------------------------------------------------------------
@@ -132,6 +133,21 @@ ask_secret() {
     [[ -n "$__reply" ]] && break
     warn "Valeur requise."
   done
+  printf -v "$__var" '%s' "$__reply"
+}
+
+# ask_optional <var> <question> [masqué : true|false] — valeur facultative :
+# Entrée la laisse vide, et le mode -y aussi (rien à deviner ni à exiger).
+ask_optional() {
+  local __var="$1" __prompt="$2" __hidden="${3:-false}" __reply=""
+  if [[ "$ASSUME_YES" != "true" ]]; then
+    if [[ "$__hidden" == "true" ]]; then
+      read -r -s -p "$__prompt [Entrée = aucune]: " __reply || true
+      echo
+    else
+      read -r -p "$__prompt [Entrée = aucune]: " __reply || true
+    fi
+  fi
   printf -v "$__var" '%s' "$__reply"
 }
 
@@ -360,6 +376,15 @@ prompt_secret_value() {  # prompt_secret_value <clé> -> variable du même nom
       ;;
     AUTH_URL)
       AUTH_URL="https://$DOMAIN"   # dérivée du domaine, cf. sync_auth_url
+      ;;
+    # Facultatives : sans clé Adzuna, la collecte Adzuna ne fait rien. Pour
+    # l'ajouter plus tard, renseigner les deux lignes de k8s/base/secrets.env
+    # puis relancer `./k8s/install.sh -y`.
+    ADZUNA_APP_ID)
+      ask_optional ADZUNA_APP_ID "ADZUNA_APP_ID (facultatif, https://developer.adzuna.com)"
+      ;;
+    ADZUNA_APP_KEY)
+      ask_optional ADZUNA_APP_KEY "ADZUNA_APP_KEY" true
       ;;
     *) die "Clé de secret inconnue : $key" ;;
   esac

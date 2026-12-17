@@ -13,6 +13,13 @@ bord : métiers qui recrutent, évolution des salaires, territoires.
 L'API ne garde **aucun historique** : une offre pourvue ou expirée disparaît.
 Toute tendance repose donc sur nos propres photographies quotidiennes du stock.
 
+La liste d'offres ajoute deux autres sources, traduites au format France
+Travail dans `offers` avec un champ `source` : **Adzuna** (API, clé
+facultative) et **Choisir le service public** (CSV hebdomadaire de
+data.gouv.fr). Les doublons d'une offre France Travail sont écartés de la
+liste ; **les statistiques ne comptent que France Travail**
+(`pipeline/README.md`, « Autres sources d'offres »).
+
 Plan détaillé (architecture, collecte, modèle de données, indicateurs) : le
 document « Job market view : architecture et plan » du projet.
 
@@ -65,6 +72,9 @@ python -m src.collect.rome_job_sheets      # fiches métiers ROME (même API) ->
 python -m src.collect.ft_market_stats      # offres et demandeurs France Travail par métier × département -> ft_market_quarterly
 python -m src.collect.hiring_companies     # entreprises susceptibles de recruter (La Bonne Boite) par métier × département -> hiring_companies
 python -m src.collect.job_access           # accès à l'emploi des demandeurs par métier × département -> ft_job_access
+python -m src.collect.adzuna_offers        # nouvelles annonces Adzuna -> offers (rien sans ADZUNA_APP_ID/KEY)
+python -m src.collect.public_service_offers # offres en ligne de Choisir le service public (CSV data.gouv.fr) -> offers
+python -m src.refine.deduplicate           # fermeture à expiration et dédoublonnage des autres sources
 python -m pytest                           # tests — ni réseau ni MongoDB
 ```
 
@@ -164,6 +174,16 @@ python -m pytest                           # Python 3.12 : Airflow 2.10 refuse 3
 - Débit annoncé : 10 appels/s (offres, Marché du travail, Accès à l'emploi), 2 appels/s (La Bonne Boite), 1 appel/s (référentiel ROME).
 - Réutilisation : citer « France Travail » comme source, avec la date des
   données et un lien, sur chaque écran.
+
+## Contraintes des autres sources
+
+- Adzuna : clé gratuite (`ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, facultatives),
+  usage personnel ; chaque annonce reprise porte la mention « Adzuna » liée
+  à son site (carte d'offre, détail, mention des sources). Quota du compte
+  non publié : 200 appels par nuit au plus, 20 par minute.
+- Choisir le service public : Licence Ouverte 2.0, citer la source ; pas de
+  salaire, pas de code ROME, pas d'adresse d'offre (lien de recherche par
+  référence).
 
 ## Authentification (comme item_scrapper)
 

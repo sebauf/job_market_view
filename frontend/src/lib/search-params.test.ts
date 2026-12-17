@@ -13,7 +13,7 @@ import {
 describe('paramètres d’URL', () => {
   it('lit une recherche complète', () => {
     expect(
-      parseOfferListParams({ q: ' boulanger ', rome: 'd1102', region: '53', contract: 'cdi', page: '3' }),
+      parseOfferListParams({ q: ' boulanger ', rome: 'd1102', region: '53', contract: 'cdi', source: 'adzuna', page: '3' }),
     ).toEqual({
       q: 'boulanger',
       rome: ['D1102'],
@@ -21,6 +21,7 @@ describe('paramètres d’URL', () => {
       contract: 'cdi',
       salaryMin: null,
       salaryMax: null,
+      source: 'adzuna',
       page: 3,
     });
   });
@@ -33,9 +34,10 @@ describe('paramètres d’URL', () => {
         contract: '<script>',
         salaryMin: '30k',
         salaryMax: '9999999',
+        source: 'Adzuna!',
         page: '-2',
       }),
-    ).toEqual({ q: null, rome: [], region: null, contract: null, salaryMin: null, salaryMax: null, page: 1 });
+    ).toEqual({ q: null, rome: [], region: null, contract: null, salaryMin: null, salaryMax: null, source: null, page: 1 });
   });
 
   it('prend la première valeur d’un paramètre répété', () => {
@@ -52,6 +54,13 @@ describe('paramètres d’URL', () => {
     [undefined, null],
   ])('lit le département %p', (raw, expected) => {
     expect(parseDepartement(raw)).toBe(expected);
+  });
+
+  it('garde la source dans l’URL et la compte parmi les filtres avancés', () => {
+    expect(buildOfferQueryString({ source: 'choisir_le_service_public' })).toBe('?source=choisir_le_service_public');
+    expect(
+      advancedFilterCount({ q: null, rome: [], region: null, contract: null, salaryMin: null, salaryMax: null, source: 'adzuna', page: 1 }),
+    ).toBe(1);
   });
 
   it('reconstruit une URL sans filtre vide ni page 1', () => {

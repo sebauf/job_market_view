@@ -7,6 +7,7 @@ import { SourceNote } from '@/components/SourceNote';
 import { getFilters, getJobTree, getOfferFacets, searchOffers } from '@/lib/api';
 import { formatCount } from '@/lib/format';
 import { romeLabels } from '@/lib/job-tree';
+import { OFFER_SOURCES } from '@/lib/offer-sources';
 import {
   buildOfferQueryString,
   parseAskParams,
@@ -49,7 +50,7 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
       )}
 
       <Pagination basePath="/offers" params={{ ...params, page: result.page }} pageCount={result.pageCount} />
-      <SourceNote dataAsOf={filters.dataAsOf} />
+      <SourceNote dataAsOf={filters.dataAsOf} sources={OFFER_SOURCES.map((source) => source.code)} />
     </main>
   );
 }

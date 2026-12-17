@@ -106,6 +106,8 @@ ft-secret
 
 
 
+adzuna-id
+adzuna-key
 o
 n
 o
@@ -121,6 +123,7 @@ test_first_install() {
   check "MONGODB_URI reprend le compte root partagé, mot de passe encodé, base job_market" \
     secret_line MONGODB_URI "mongodb://admin:${ENCODED_MONGO_PASSWORD}@mongodb:27017/job_market?authSource=admin"
   check "identifiants France Travail saisis" secret_line FT_CLIENT_ID ft-id
+  check "clé Adzuna facultative saisie" secret_line ADZUNA_APP_KEY adzuna-key
   check "client OAuth repris d'item_scrapper" secret_line AUTH_GOOGLE_ID partage.apps.googleusercontent.com
   check "secret OAuth repris d'item_scrapper" secret_line AUTH_GOOGLE_SECRET secret-google-partage
   check "liste blanche reprise d'item_scrapper" secret_line AUTH_ALLOWED_EMAILS moi@example.com
@@ -168,6 +171,12 @@ test_first_install() {
   check "rollout restart demandé par --restart" logged "rollout restart deployment job-market-backend job-market-frontend"
   check "pas de sortie de pause sans confirmation" not_logged "dags unpause"
 
+  echo "Mise à jour d'un secrets.env antérieur aux clés Adzuna (-y)"
+  sed -i '/^ADZUNA_/d' "$WORK/k8s/base/secrets.env"
+  run_install -y < /dev/null || { fail "le script se termine sans erreur"; cat "$WORK/output.txt"; }
+  check "ADZUNA_APP_ID ajoutée vide, sans question" secret_line ADZUNA_APP_ID ""
+  check "ADZUNA_APP_KEY ajoutée vide, sans question" secret_line ADZUNA_APP_KEY ""
+
   echo "Changement de modèle et de limite mémoire par install.conf"
   sed -i 's/^LLM_MODEL=.*/LLM_MODEL=qwen3:4b-instruct/; s/^LLM_MEMORY_LIMIT=.*/LLM_MEMORY_LIMIT=3Gi/' "$WORK/k8s/install.conf"
   run_install -y < /dev/null || { fail "le script se termine sans erreur"; cat "$WORK/output.txt"; }
@@ -204,7 +213,7 @@ test_dry_run_without_cert_manager() {
   setup
   export FAKE_ISSUERS="" FAKE_DAGS_IMAGE=""
   # Sans ClusterIssuer, pas de question TLS ; sans apply, pas de restart.
-  if printf '%s\n' o sebauf '' jobs.example.fr '' ft-id ft-secret '' '' '' '' '' | run_install --dry-run; then
+  if printf '%s\n' o sebauf '' jobs.example.fr '' ft-id ft-secret '' '' '' '' '' '' '' | run_install --dry-run; then
     pass "le script se termine sans erreur"
   else fail "le script se termine sans erreur"; cat "$WORK/output.txt"; fi
   check "rien n'est appliqué" not_logged "apply"

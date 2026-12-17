@@ -13,6 +13,7 @@ et écrit à côté, dans la même offre, un sous-document `normalized` :
         salary:      {status, period, declaredPeriod, min, max, annualMin, fullTimeAnnualMin, flags, ...},
         comparableSalary: {min, max, mid} | None,
         company:     {name, key, status, via, intermediary},
+        dedupKey:    "intitulé|employeur|département" | None,
     }
 
 `comparableSalary` est le salaire **exploitable** (brut annuel temps plein,
@@ -32,6 +33,11 @@ journalisé dans `ingestion_runs` (`kind = "normalize"`) avec la répartition
 des résultats : une hausse des salaires `unparsed` signale un nouveau format
 de libellé côté France Travail ; la répartition des statuts d'entreprise
 suit la part d'offres sans nom.
+
+Toutes les sources passent par ici : Adzuna et Choisir le service public
+écrivent leurs annonces au format France Travail (collect/partner_store).
+`dedupKey` sert au rapprochement entre sources (refine/dedup_key,
+refine/deduplicate).
 """
 import logging
 import sys
@@ -46,6 +52,7 @@ from pymongo.database import Database
 from src.clock import naive_utc_now
 from src.refine.company import normalize_company
 from src.refine.contract import normalize_contract, normalize_working_time
+from src.refine.dedup_key import dedup_key
 from src.refine.geography import normalize_location
 from src.refine.minimum_wage import minimum_hourly_wage, parse_creation_date
 from src.refine.salary import SalaryContext, normalize_salary
@@ -64,7 +71,9 @@ log = logging.getLogger(__name__)
 #     10 h par semaine signalé (`short_hours`), montant nul illisible, SMIC
 #     daté selon la création de l'offre ; ajout de `company`. Les médianes
 #     de `market_stats_daily` changent le jour du passage (pipeline/README.md).
-NORMALIZATION_VERSION = 3
+# 4 : ajout de `dedupKey` (offres d'autres sources). Aucune règle de salaire,
+#     de lieu ni de contrat ne change : pas de marche dans les séries.
+NORMALIZATION_VERSION = 4
 NORMALIZE = "normalize"
 # Taille des lots d'écriture : assez pour amortir les allers-retours, assez
 # peu pour garder la mémoire du Pod stable (≈ 1 000 offres de quelques Ko).
@@ -83,13 +92,15 @@ def normalize_offer(payload: dict) -> dict:
         work_study=contract["workStudy"],
     )
     salary = normalize_salary(payload.get("salaire"), salary_context)
+    company = normalize_company(payload, contract["workStudy"])
     return {
         "location": location,
         "contract": contract,
         "workingTime": working_time,
         "salary": salary,
         "comparableSalary": comparable_salary_range(salary),
-        "company": normalize_company(payload, contract["workStudy"]),
+        "company": company,
+        "dedupKey": dedup_key(payload.get("intitule"), company["key"], location["departementCode"]),
     }
 
 

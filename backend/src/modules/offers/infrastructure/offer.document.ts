@@ -4,11 +4,19 @@
  *
  * `payload` est la dernière version renvoyée par l'API France Travail, sans
  * le champ `contact` ; tout y est facultatif, l'API omet les champs vides.
+ * Les offres des autres sources y sont traduites au même format par le
+ * pipeline (pipeline/src/collect/partner_store.py).
  * `normalized` manque tant que la normalisation n'est pas passée sur l'offre.
  */
 export interface OfferDocument {
   _id: string;
-  status: 'open' | 'closed';
+  /**
+   * `open`, `closed`, ou `duplicate` : offre d'une autre source que France
+   * Travail déjà publiée par une offre ouverte (pipeline/src/refine/deduplicate.py).
+   */
+  status: 'open' | 'closed' | 'duplicate';
+  /** `france_travail`, `adzuna`, `choisir_le_service_public` ; absent = France Travail (offres plus anciennes). */
+  source?: string;
   firstSeenAt: Date;
   lastSeenAt: Date;
   closedAt?: Date | null;
@@ -23,6 +31,9 @@ export interface OfferPayload {
   dateActualisation?: string;
   romeCode?: string;
   romeLibelle?: string;
+  appellationlibelle?: string;
+  /** Choisir le service public : référence de l'offre chez l'employeur. */
+  reference?: string;
   typeContratLibelle?: string;
   experienceLibelle?: string;
   qualificationLibelle?: string;

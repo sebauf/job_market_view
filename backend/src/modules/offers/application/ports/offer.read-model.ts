@@ -18,8 +18,18 @@ export interface OfferSalaryView {
   fullTimeAnnualMax: number | null;
 }
 
+/** Site qui publie l'offre, pour l'afficher et le citer. */
+export interface OfferSourceView {
+  /** `france_travail`, `adzuna`, `choisir_le_service_public`. */
+  code: string;
+  name: string;
+  /** Page à citer en mention de la source (exigée par France Travail et Adzuna). */
+  siteUrl: string | null;
+}
+
 export interface OfferSummaryView {
   id: string;
+  source: OfferSourceView;
   title: string;
   /** Nom publié par le recruteur ; `null` quand l'offre ne le donne pas. */
   company: string | null;
@@ -31,7 +41,7 @@ export interface OfferSummaryView {
   romeLabel: string | null;
   contract: OfferContractView;
   salary: OfferSalaryView;
-  /** Date de création de l'offre chez France Travail (ISO 8601). */
+  /** Date de création de l'offre chez sa source (ISO 8601). */
   publishedAt: string | null;
 }
 
@@ -43,7 +53,7 @@ export interface OfferDetailView extends OfferSummaryView {
   workingTime: string | null;
   workStudy: boolean;
   status: 'open' | 'closed';
-  /** Dernière actualisation chez France Travail (ISO 8601). */
+  /** Dernière actualisation chez sa source (ISO 8601). */
   updatedAt: string | null;
   /** Première et dernière photographie de l'offre par la collecte. */
   firstSeenAt: string;
@@ -51,8 +61,13 @@ export interface OfferDetailView extends OfferSummaryView {
   closedAt: string | null;
   /** Anomalies de salaire repérées par le pipeline (`below_minimum_wage`…). */
   salaryFlags: string[];
-  franceTravailUrl: string;
-  /** Site d'origine quand l'offre vient d'un partenaire, sinon `null`. */
+  /**
+   * Page de l'offre chez sa source, où postuler : site candidat de France
+   * Travail, annonce Adzuna, recherche par référence sur Choisir le service
+   * public ; `null` si la source n'en donne pas.
+   */
+  offerUrl: string | null;
+  /** Offre France Travail reprise d'un partenaire : site d'origine, sinon `null`. */
   partnerUrl: string | null;
 }
 
@@ -81,6 +96,8 @@ export interface OfferFacetsView {
   rome: FacetCountsView;
   region: FacetCountsView;
   contract: FacetCountsView;
+  /** Par source (`france_travail`, `adzuna`…). */
+  source: FacetCountsView;
   salaryMin: SalaryStepCountsView;
   salaryMax: SalaryStepCountsView;
 }

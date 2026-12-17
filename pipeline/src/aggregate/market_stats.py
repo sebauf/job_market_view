@@ -56,6 +56,7 @@ from src.clock import naive_utc_now
 from src.collect.close_offers import FULL_SCAN
 from src.collect.store import CLOSED, OPEN
 from src.refine.regions import DEPARTEMENT_NAMES
+from src.sources import FRANCE_TRAVAIL_ONLY
 
 log = logging.getLogger(__name__)
 
@@ -257,7 +258,7 @@ def compute_market_stats(db: Database, now: datetime) -> dict:
     db.ingestion_runs.insert_one({"_id": run_id, "kind": MARKET_STATS, "startedAt": now, "date": date})
 
     cursor = db.offers.find(
-        {"$or": [{"status": OPEN}, {"status": CLOSED, "closedAt": {"$gt": window_start}}]},
+        {"$or": [{"status": OPEN}, {"status": CLOSED, "closedAt": {"$gt": window_start}}], **FRANCE_TRAVAIL_ONLY},
         PROJECTION,
         batch_size=BATCH_SIZE,
     )

@@ -6,6 +6,7 @@ const FACETS: OfferFacets = {
   rome: { all: 30, values: [{ value: 'K2303', count: 4 }, { value: 'K2304', count: 6 }, { value: 'M1805', count: 9 }] },
   region: { all: 20, values: [{ value: '53', count: 12 }] },
   contract: { all: 18, values: [{ value: 'cdi', count: 7 }] },
+  source: { all: 30, values: [{ value: 'adzuna', count: 5 }, { value: 'france_travail', count: 25 }] },
   salaryMin: { all: 15, steps: [{ step: 30000, count: 8 }] },
   salaryMax: { all: 15, steps: [{ step: 30000, count: 5 }] },
 };

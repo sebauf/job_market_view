@@ -177,3 +177,11 @@ def test_la_fenetre_part_de_la_photo_precedente(base_avec_balayage):
 def test_sans_balayage_rien_a_photographier(db):
     with pytest.raises(RuntimeError):
         compute_market_stats(db, AS_OF)
+
+
+def test_les_offres_des_autres_sources_ne_comptent_pas(base_avec_balayage):
+    db = base_avec_balayage
+    db.offers.insert_one(offre("adzuna-1") | {"source": "adzuna"})
+    db.offers.insert_one(offre("FT9") | {"source": "france_travail"})
+    summary = compute_market_stats(db, AS_OF + timedelta(hours=1))
+    assert summary["openOffers"] == 3

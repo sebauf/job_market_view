@@ -1,4 +1,5 @@
 import { Document } from 'mongodb';
+import { FRANCE_TRAVAIL, sourceMatch } from 'src/shared/domain/offer-source';
 import { MarketScope } from '../domain/market-scope';
 
 /**
@@ -7,9 +8,17 @@ import { MarketScope } from '../domain/market-scope';
  * modules/offers/infrastructure/offer.document.ts).
  */
 
-/** Filtre de périmètre, à combiner avec un filtre de statut ou de date. */
+/**
+ * Les statistiques du marché ne comptent que les offres France Travail, comme
+ * la photographie quotidienne du pipeline (`FRANCE_TRAVAIL_ONLY` de
+ * pipeline/src/sources.py) : c'est la seule source balayée en entier chaque
+ * jour, et une offre reprise par plusieurs sites compterait plusieurs fois.
+ */
+export const FRANCE_TRAVAIL_ONLY: Document = sourceMatch(FRANCE_TRAVAIL);
+
+/** Filtre de périmètre, à combiner avec un filtre de statut ou de date ; France Travail seul. */
 export function scopeMatch(scope: MarketScope): Document {
-  const match: Document = {};
+  const match: Document = { ...FRANCE_TRAVAIL_ONLY };
   if (scope.romeCode !== null) match['payload.romeCode'] = scope.romeCode.value;
   if (scope.regionCode !== null) match['normalized.location.regionCode'] = scope.regionCode.value;
   return match;

@@ -17,6 +17,14 @@ describe('comptes par choix de filtre', () => {
     expect(group).toEqual({ $group: { _id: '$payload.romeCode', count: { $sum: 1 } } });
   });
 
+  it('compte les sources sans la source choisie ; une offre sans source est de France Travail', () => {
+    const [match, group] = countByPipeline(OfferSearch.create({ source: 'adzuna', region: '53' }), 'source');
+
+    expect(match.$match).not.toHaveProperty('source');
+    expect(match.$match).toMatchObject({ 'normalized.location.regionCode': '53' });
+    expect(group).toEqual({ $group: { _id: { $ifNull: ['$source', 'france_travail'] }, count: { $sum: 1 } } });
+  });
+
   it('compte les régions sans la région choisie', () => {
     const [match] = countByPipeline(search, 'region');
 

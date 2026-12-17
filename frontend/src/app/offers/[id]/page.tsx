@@ -83,14 +83,18 @@ export default async function OfferPage({ params }: { params: Promise<{ id: stri
       )}
 
       <div className="flex flex-col gap-2 sm:flex-row">
-        <a
-          href={offer.franceTravailUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="rounded-xl bg-accent px-4 py-2.5 text-center text-sm font-semibold text-on-accent hover:bg-accent-hover"
-        >
-          Voir et postuler sur France Travail
-        </a>
+        {offer.offerUrl !== null && (
+          <a
+            href={offer.offerUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-xl bg-accent px-4 py-2.5 text-center text-sm font-semibold text-on-accent hover:bg-accent-hover"
+          >
+            {offer.source.code === 'choisir_le_service_public'
+              ? `Rechercher l’offre sur ${offer.source.name}`
+              : `Voir et postuler sur ${offer.source.name}`}
+          </a>
+        )}
         {offer.partnerUrl !== null && (
           <a
             href={offer.partnerUrl}
@@ -106,7 +110,7 @@ export default async function OfferPage({ params }: { params: Promise<{ id: stri
       <p className="text-xs text-faint">
         Vue par la collecte du {formatDate(offer.firstSeenAt)} au {formatDate(offer.lastSeenAt)}.
       </p>
-      <SourceNote dataAsOf={offer.lastSeenAt} />
+      <SourceNote dataAsOf={offer.lastSeenAt} sources={[offer.source.code]} />
     </main>
   );
 }

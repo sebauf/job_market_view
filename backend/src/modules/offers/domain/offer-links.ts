@@ -8,3 +8,14 @@ export const FRANCE_TRAVAIL_OFFER_URL = 'https://candidat.francetravail.fr/offre
 export function franceTravailOfferUrl(offerId: string): string {
   return `${FRANCE_TRAVAIL_OFFER_URL}${encodeURIComponent(offerId)}`;
 }
+
+/**
+ * Choisir le service public ne publie pas l'adresse de ses offres dans son
+ * fichier ouvert : le lien est celui de sa recherche par mot-clé, sur la
+ * référence de l'offre (vérifié en décembre 2026).
+ */
+export const PUBLIC_SERVICE_SEARCH_URL = 'https://choisirleservicepublic.gouv.fr/nos-offres/filtres/mot-cles/';
+
+export function publicServiceOfferUrl(reference: string): string {
+  return `${PUBLIC_SERVICE_SEARCH_URL}${encodeURIComponent(reference)}/`;
+}

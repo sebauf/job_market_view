@@ -75,6 +75,18 @@ Horaires et délais :
   suit les statistiques (`all_done`), comme `ft_market_stats` dont il reprend
   les couples et la relecture par publication. Jeton propre ; 12 000 couples
   par nuit au plus, ~25 min : 1 h de délai.
+- les autres sources d'offres sont lues **en parallèle** du balayage, avant
+  la normalisation qui les traduit comme les offres France Travail :
+  `adzuna_offers` (annonces récentes d'Adzuna, 200 appels au plus à 20 par
+  minute, ~10 min : 30 min de délai ; ne fait rien sans clé Adzuna) et
+  `public_service_offers` (fichier hebdomadaire de Choisir le service
+  public sur data.gouv.fr, ~150 Mo lus en flux, une seule fois par fichier :
+  30 min de délai). Elles ne touchent pas à l'API France Travail.
+- `deduplicate` suit la normalisation, **même en cas d'échec** (`all_done`) :
+  il ferme les offres des autres sources arrivées à expiration et sort de la
+  liste celles qu'une autre source publie déjà (France Travail d'abord), à
+  partir de la clé écrite par la normalisation. Une lecture des offres
+  ouvertes : 20 min de délai.
 """
 import os
 from datetime import timedelta
@@ -146,7 +158,8 @@ with DAG(
         "offres et demandeurs France Travail par métier et département -> ft_market_quarterly, "
         "profil des offres par métier -> job_profiles_daily, "
         "entreprises susceptibles de recruter (La Bonne Boite) -> hiring_companies, "
-        "accès à l'emploi des demandeurs par métier et département -> ft_job_access"
+        "accès à l'emploi des demandeurs par métier et département -> ft_job_access, "
+        "autres sources d'offres (Adzuna, Choisir le service public) -> offers, dédoublonnage"
     ),
     default_args={"owner": "job_market_view", "retries": 1, "retry_delay": timedelta(minutes=30)},
     schedule="30 2 * * *",
@@ -182,7 +195,15 @@ with DAG(
     job_access = pipeline_task(
         "job_access", "src.collect.job_access", timedelta(hours=1), trigger_rule=TriggerRule.ALL_DONE
     )
+    adzuna_offers = pipeline_task("adzuna_offers", "src.collect.adzuna_offers", timedelta(minutes=30))
+    public_service_offers = pipeline_task(
+        "public_service_offers", "src.collect.public_service_offers", timedelta(minutes=30)
+    )
+    deduplicate = pipeline_task(
+        "deduplicate", "src.refine.deduplicate", timedelta(minutes=20), trigger_rule=TriggerRule.ALL_DONE
+    )
     full_scan >> normalize >> market_stats >> [ft_market_stats, job_profiles, job_access]
+    [adzuna_offers, public_service_offers] >> normalize >> deduplicate
     job_profiles >> hiring_companies
     full_scan >> purge_raw
     # Après le référentiel, jamais en même temps : l'API ROME limite à 1 appel/s

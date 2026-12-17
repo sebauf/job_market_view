@@ -22,6 +22,8 @@ from pymongo import ASCENDING, UpdateOne
 from pymongo.database import Database
 from pymongo.errors import CollectionInvalid, OperationFailure
 
+from src.sources import FRANCE_TRAVAIL
+
 # Compression des blocs de `offers` et `offers_raw`. Origine : mesure sur la
 # base de production (2026-12-10, MongoDB 7.0) après recopie de snappy (défaut)
 # vers zstd — `offers` 1 212 → 414 Mo, `offers_raw` 717 → 351 Mo, soit 2 à 3
@@ -39,6 +41,9 @@ PERSONAL_FIELDS = ("contact",)
 
 OPEN = "open"
 CLOSED = "closed"
+# Offre d'une autre source que France Travail, déjà publiée par une autre
+# offre ouverte (cf. refine/deduplicate) : gardée, mais hors de la liste.
+DUPLICATE = "duplicate"
 
 
 def without_personal_fields(offer: dict) -> dict:
@@ -80,6 +85,7 @@ def _offer_upsert(offer: dict, scan_id: str, seen_at: datetime) -> UpdateOne:
         {
             "$set": {
                 "payload": offer,
+                "source": FRANCE_TRAVAIL,
                 "lastSeenAt": seen_at,
                 "lastScanId": scan_id,
                 "status": OPEN,
@@ -116,6 +122,8 @@ def ensure_indexes(db: Database) -> None:
     db.offers.create_index([("status", ASCENDING), ("lastSeenAt", ASCENDING)])
     db.offers.create_index([("payload.romeCode", ASCENDING), ("payload.dateCreation", ASCENDING)])
     db.offers.create_index([("payload.lieuTravail.commune", ASCENDING)])
+    # Fermeture et réouverture des offres des autres sources (collect/partner_store).
+    db.offers.create_index([("source", ASCENDING), ("status", ASCENDING), ("expiresAt", ASCENDING)])
     db.offers_raw.create_index([("fetchedAt", ASCENDING)])
     db.offers_raw.create_index([("offerId", ASCENDING)])
     db.ingestion_runs.create_index([("kind", ASCENDING), ("complete", ASCENDING), ("startedAt", ASCENDING)])

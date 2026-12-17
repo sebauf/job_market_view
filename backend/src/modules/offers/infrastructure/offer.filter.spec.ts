@@ -6,6 +6,18 @@ describe('offerSearchFilter', () => {
     expect(offerSearchFilter(OfferSearch.create({}))).toEqual({ status: 'open' });
   });
 
+  it('filtre par source ; France Travail retient aussi les offres sans champ source', () => {
+    expect(offerSearchFilter(OfferSearch.create({ source: 'adzuna' }))).toEqual({ status: 'open', source: 'adzuna' });
+    expect(offerSearchFilter(OfferSearch.create({ source: 'france_travail' }))).toEqual({
+      status: 'open',
+      source: { $in: ['france_travail', null] },
+    });
+  });
+
+  it('refuse une source inconnue', () => {
+    expect(() => OfferSearch.create({ source: 'indeed' })).toThrow(/Source inconnue/);
+  });
+
   it('combine texte et filtres', () => {
     expect(
       offerSearchFilter(OfferSearch.create({ q: 'boulanger', rome: 'D1102', region: '53', contract: 'cdd' })),

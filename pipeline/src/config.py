@@ -41,3 +41,28 @@ def france_travail_credentials() -> FranceTravailCredentials:
         client_id=os.environ["FT_CLIENT_ID"],
         client_secret=os.environ["FT_CLIENT_SECRET"],
     )
+
+
+@dataclass(frozen=True)
+class AdzunaCredentials:
+    """Identifiants de l'API Adzuna (developer.adzuna.com), passés en paramètres d'URL.
+
+    Même règle que pour France Travail : `__repr__` masque la clé.
+    """
+
+    app_id: str
+    app_key: str
+
+    def __repr__(self) -> str:
+        return f"AdzunaCredentials(app_id={self.app_id!r}, app_key=<masqué>)"
+
+
+def adzuna_credentials() -> AdzunaCredentials | None:
+    """`None` tant que `ADZUNA_APP_ID` et `ADZUNA_APP_KEY` ne sont pas renseignés.
+
+    Adzuna est facultatif : sans clé, sa collecte ne fait rien et le reste du
+    pipeline tourne comme avant.
+    """
+    app_id = os.environ.get("ADZUNA_APP_ID", "").strip()
+    app_key = os.environ.get("ADZUNA_APP_KEY", "").strip()
+    return AdzunaCredentials(app_id, app_key) if app_id and app_key else None
