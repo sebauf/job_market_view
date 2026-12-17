@@ -1,5 +1,6 @@
 import { MarketScope } from '../domain/market-scope';
 import {
+  FRANCE_TRAVAIL_ONLY,
   monthlySalariesPipeline,
   openOffersByRomePipeline,
   openStockPipeline,
@@ -10,15 +11,20 @@ import {
 
 describe('briques des agrégations du marché', () => {
   it('filtre le périmètre sur les champs écrits par le pipeline', () => {
-    expect(scopeMatch(MarketScope.all())).toEqual({});
+    expect(scopeMatch(MarketScope.all())).toEqual(FRANCE_TRAVAIL_ONLY);
     expect(scopeMatch(MarketScope.create({ rome: 'K2304', region: '84' }))).toEqual({
+      ...FRANCE_TRAVAIL_ONLY,
       'payload.romeCode': 'K2304',
       'normalized.location.regionCode': '84',
     });
   });
 
   it('ne compte que les offres ouvertes dans le stock', () => {
-    expect(openStockPipeline(MarketScope.all())[0]).toEqual({ $match: { status: 'open' } });
+    expect(openStockPipeline(MarketScope.all())[0]).toEqual({ $match: { status: 'open', ...FRANCE_TRAVAIL_ONLY } });
+  });
+
+  it('ne compte que les offres France Travail, y compris celles d’avant le champ `source`', () => {
+    expect(FRANCE_TRAVAIL_ONLY).toEqual({ source: { $in: ['france_travail', null] } });
   });
 
   it('lit le salaire exploitable retenu par le pipeline, sans réappliquer ses règles', () => {
@@ -37,7 +43,7 @@ describe('briques des agrégations du marché', () => {
 
   it('part du premier jour du plus ancien mois', () => {
     expect(monthlySalariesPipeline(MarketScope.all(), '2026-01')[0]).toEqual({
-      $match: { 'payload.dateCreation': { $gte: '2026-01-01' } },
+      $match: { 'payload.dateCreation': { $gte: '2026-01-01' }, ...FRANCE_TRAVAIL_ONLY },
     });
   });
 

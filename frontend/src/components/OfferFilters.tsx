@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { JobTree, MarketFilters } from '@/lib/api';
 import { facetCount, optionLabel, showOffersLabel, type FacetKind, type OfferFacets } from '@/lib/facet-counts';
 import { formatEuros } from '@/lib/format';
+import { OFFER_SOURCES } from '@/lib/offer-sources';
 import { advancedFilterCount, buildOfferQueryString, type OfferListParams } from '@/lib/search-params';
 import { JobTreePicker } from './JobTreePicker';
 import { LiveFacetCounts } from './LiveFacetCounts';
@@ -25,7 +26,7 @@ export function salaryChoices(steps: readonly number[], current: number | null):
  * de JavaScript client — l'URL porte la recherche, se partage et revient avec
  * le bouton « précédent ». La page repart à 1 à chaque nouvelle recherche.
  *
- * Les filtres avancés (métiers, salaire) vivent dans un **panneau qui monte
+ * Les filtres avancés (source, métiers, salaire) vivent dans un **panneau qui monte
  * du bas de l'écran**, ouvert par le bouton « Filtres ». C'est un élément
  * `popover` natif (Chrome 114+, Safari 17+) : ouverture, fermeture par
  * « Échap » ou en touchant le fond, couche au-dessus de la barre de
@@ -61,7 +62,7 @@ export function OfferFilters({
   };
   const field = 'w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground transition-colors hover:border-ghost';
   const advanced = advancedFilterCount(params);
-  // « Effacer » du panneau : on garde texte, région et contrat, on retire métiers et salaire.
+  // « Effacer » du panneau : on garde texte, région et contrat, on retire source, métiers et salaire.
   const clearHref = `/offers${buildOfferQueryString({ q: params.q, region: params.region, contract: params.contract })}`;
 
   return (
@@ -135,6 +136,20 @@ export function OfferFilters({
         </header>
 
         <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4">
+          <fieldset>
+            <legend className="text-sm font-semibold">Source</legend>
+            <p className="mt-0.5 text-xs text-muted">
+              Site qui publie l’offre. Une offre déjà publiée par France Travail n’est montrée qu’une fois.
+            </p>
+            <label className="mt-2 block">
+              <span className="sr-only">Source des offres</span>
+              <select name="source" defaultValue={params.source ?? ''} className={field}>
+                {countedOption('source', '', 'Toutes les sources')}
+                {OFFER_SOURCES.map((source) => countedOption('source', source.code, source.name))}
+              </select>
+            </label>
+          </fieldset>
+
           <fieldset>
             <legend className="text-sm font-semibold">Salaire</legend>
             <p className="mt-0.5 text-xs text-muted">

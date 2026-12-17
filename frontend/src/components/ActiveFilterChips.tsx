@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { formatEuros } from '@/lib/format';
+import { offerSourceName } from '@/lib/offer-sources';
 import { buildOfferQueryString, type OfferListParams } from '@/lib/search-params';
 import { LinkPending } from './LinkPending';
 
@@ -31,6 +32,13 @@ function chipsOf(params: OfferListParams, labels: ReadonlyMap<string, string>): 
       key: 'salary',
       label: salary,
       href: `/offers${buildOfferQueryString({ ...base, salaryMin: null, salaryMax: null })}`,
+    });
+  }
+  if (params.source !== null) {
+    chips.push({
+      key: 'source',
+      label: `Source : ${offerSourceName(params.source)}`,
+      href: `/offers${buildOfferQueryString({ ...base, source: null })}`,
     });
   }
   return chips;

@@ -101,6 +101,19 @@ ses adresses ou une personne. Aucune session consolidée pour l'instant
   `install.sh`. Une limite au-delà de la mémoire libre ne protège rien.
   **Qualité** : le 1,5B invente des filtres (contrat, région, salaire mensuel
   lu ×10) ; d'où la confrontation à la question (`question-clues.ts`).
+- **Autres sources d'offres** (2026-12-17) : Adzuna (API, clé gratuite,
+  usage personnel) et Choisir le service public (CSV data.gouv.fr) ;
+  APEC, Indeed, LinkedIn, WTTJ écartés (pas d'accès ouvert, CGU). Même
+  collection `offers`, traduites **au format France Travail** (une couche
+  de traduction par source) plutôt qu'une collection à part : recherche,
+  index texte, facettes et écran d'offre inchangés. Les statistiques
+  restent sur France Travail seul (`source` ∈ {`france_travail`, null}),
+  pour ne pas faire bouger les séries au gré du quota Adzuna. Doublons
+  d'autres sources en `status: duplicate` plutôt qu'un champ à part : tous
+  les filtres `status: 'open'` existants (liste, facettes couvertes par
+  l'index) les écartent sans changement. mongomock ne sait pas `$push` d'un
+  document à champs calculés (`{id: "$_id"}` → vide) : `$project` puis
+  `$push: "$$ROOT"`.
 - Les index du backend sont créés sans bloquer le démarrage (différence
   voulue avec item_scrapper) : l'index texte sur tout le stock dépasserait le
   délai de la sonde de vivacité.

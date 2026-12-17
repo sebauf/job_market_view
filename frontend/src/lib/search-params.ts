@@ -17,6 +17,8 @@ export interface OfferListParams {
   /** Fourchette de salaire, en euros brut annuel temps plein ; `null` = pas de borne. */
   salaryMin: number | null;
   salaryMax: number | null;
+  /** Site qui publie l'offre (`adzuna`…) ; `null` = toutes les sources. */
+  source: string | null;
   page: number;
 }
 
@@ -31,6 +33,7 @@ const REGION = /^\d{2}$/;
 // Département INSEE : deux chiffres, 2A/2B (Corse), 971 à 978 (outre-mer).
 const DEPARTEMENT = /^(\d{2}|2[ABab]|97[1-8])$/;
 const CONTRACT = /^[a-z_]{1,20}$/;
+const SOURCE = /^[a-z_]{1,40}$/;
 const MAX_TEXT = 100;
 
 function first(value: string | string[] | undefined): string | null {
@@ -87,13 +90,18 @@ export function parseOfferListParams(params: RawSearchParams): OfferListParams {
     contract: matching(first(params.contract), CONTRACT),
     salaryMin,
     salaryMax,
+    source: matching(first(params.source), SOURCE),
     page: Number.isInteger(page) && page >= 1 ? page : 1,
   };
 }
 
-/** Nombre de filtres du panneau avancé actifs : chaque code ROME, plus la fourchette de salaire. */
+/** Nombre de filtres du panneau avancé actifs : chaque code ROME, la fourchette de salaire, la source. */
 export function advancedFilterCount(params: OfferListParams): number {
-  return params.rome.length + (params.salaryMin !== null || params.salaryMax !== null ? 1 : 0);
+  return (
+    params.rome.length +
+    (params.salaryMin !== null || params.salaryMax !== null ? 1 : 0) +
+    (params.source !== null ? 1 : 0)
+  );
 }
 
 /**
@@ -103,7 +111,7 @@ export function advancedFilterCount(params: OfferListParams): number {
  */
 export function buildOfferQueryString(params: Partial<OfferListParams>): string {
   const search = new URLSearchParams();
-  for (const key of ['q', 'region', 'contract'] as const) {
+  for (const key of ['q', 'region', 'contract', 'source'] as const) {
     const value = params[key];
     if (value) search.set(key, value);
   }

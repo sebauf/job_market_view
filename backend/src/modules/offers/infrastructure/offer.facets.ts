@@ -1,4 +1,5 @@
 import { Document } from 'mongodb';
+import { FRANCE_TRAVAIL } from 'src/shared/domain/offer-source';
 import { OfferSearch } from '../domain/offer-search';
 import { COMPARABLE_SALARY, offerSearchFilter } from './offer.filter';
 
@@ -13,7 +14,7 @@ import { COMPARABLE_SALARY, offerSearchFilter } from './offer.filter';
  * du salaire et du texte.
  *
  * Tous les champs lus (`payload.romeCode`, région, contrat, salaire
- * exploitable) sont dans l'index `offer_facets` : sans recherche texte, ces
+ * exploitable, source) sont dans l'index `offer_facets_source` : sans recherche texte, ces
  * agrégations se font dans l'index seul, sans ouvrir une offre.
  */
 
@@ -21,6 +22,8 @@ const GROUP_FIELDS = {
   rome: '$payload.romeCode',
   region: '$normalized.location.regionCode',
   contract: '$normalized.contract.category',
+  // Offres d'avant les autres sources : sans `source`, elles viennent de France Travail.
+  source: { $ifNull: ['$source', FRANCE_TRAVAIL] },
 } as const;
 
 export type ValueFacet = keyof typeof GROUP_FIELDS;

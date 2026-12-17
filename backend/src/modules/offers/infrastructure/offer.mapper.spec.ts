@@ -30,6 +30,7 @@ describe('toOfferSummary', () => {
   it('reprend les champs de l’offre normalisée', () => {
     expect(toOfferSummary(aDocument())).toEqual({
       id: 'TEST002',
+      source: { code: 'france_travail', name: 'France Travail', siteUrl: 'https://francetravail.io/data/api/offres-emploi' },
       title: 'Opérateur station de triage (H/F)',
       company: 'Tri Nord',
       companyVia: null,
@@ -91,7 +92,7 @@ describe('toOfferDetail', () => {
   it('construit le lien France Travail et date la fermeture', () => {
     const detail = toOfferDetail(aDocument({ status: 'closed', closedAt: new Date('2026-12-08T02:00:00Z') }));
 
-    expect(detail.franceTravailUrl).toBe('https://candidat.francetravail.fr/offres/recherche/detail/TEST002');
+    expect(detail.offerUrl).toBe('https://candidat.francetravail.fr/offres/recherche/detail/TEST002');
     expect(detail).toMatchObject({ status: 'closed', closedAt: '2026-12-08T02:00:00.000Z' });
   });
 
@@ -102,5 +103,37 @@ describe('toOfferDetail', () => {
     ['https://partenaire.example/offre/1', 'https://partenaire.example/offre/1'],
   ])('ne garde le lien partenaire %p qu’en HTTPS', (url, expected) => {
     expect(toOfferDetail(aDocument({ payload: { origineOffre: { urlOrigine: url } } })).partnerUrl).toBe(expected);
+  });
+});
+
+describe('offres des autres sources', () => {
+  it('Adzuna : source citée avec son site, lien vers l’annonce, pas de second lien partenaire', () => {
+    const doc = aDocument({
+      _id: 'adzuna-4950123456',
+      source: 'adzuna',
+      payload: { intitule: 'Développeur Java', origineOffre: { urlOrigine: 'https://www.adzuna.fr/land/ad/4950123456' } },
+    });
+
+    expect(toOfferSummary(doc).source).toEqual({ code: 'adzuna', name: 'Adzuna', siteUrl: 'https://www.adzuna.fr' });
+    expect(toOfferDetail(doc)).toMatchObject({ offerUrl: 'https://www.adzuna.fr/land/ad/4950123456', partnerUrl: null });
+  });
+
+  it('Choisir le service public : recherche par référence', () => {
+    const doc = aDocument({ _id: 'csp-29a2311a369238c3', source: 'choisir_le_service_public', payload: { reference: '2026-2285237' } });
+
+    expect(toOfferDetail(doc).offerUrl).toBe(
+      'https://choisirleservicepublic.gouv.fr/nos-offres/filtres/mot-cles/2026-2285237/',
+    );
+  });
+
+  it('une offre écartée comme doublon reste ouverte à son adresse', () => {
+    expect(toOfferDetail(aDocument({ status: 'duplicate' })).status).toBe('open');
+  });
+
+  it('une source inconnue (pipeline plus récent) est rendue telle quelle, sans lien', () => {
+    const doc = aDocument({ source: 'nouvelle_source' });
+
+    expect(toOfferSummary(doc).source).toEqual({ code: 'nouvelle_source', name: 'nouvelle_source', siteUrl: null });
+    expect(toOfferDetail(doc).offerUrl).toBeNull();
   });
 });

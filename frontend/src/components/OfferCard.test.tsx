@@ -35,3 +35,22 @@ describe('OfferCard', () => {
     expect(screen.getByText('Entreprise non communiquée (offre DirectEmploi) · 76 - Sandouville')).toBeInTheDocument();
   });
 });
+
+describe('OfferCard — autres sources', () => {
+  it('cite la source d’une offre Adzuna par un lien vers son site, à côté du lien vers le détail', () => {
+    render(
+      <OfferCard
+        offer={anOffer({ id: 'adzuna-4950123456', source: { code: 'adzuna', name: 'Adzuna', siteUrl: 'https://www.adzuna.fr' } })}
+      />,
+    );
+
+    expect(screen.getByRole('link', { name: 'Adzuna' })).toHaveAttribute('href', 'https://www.adzuna.fr');
+    expect(screen.getByRole('link', { name: /Agent de tri/ })).toHaveAttribute('href', '/offers/adzuna-4950123456');
+  });
+
+  it('ne répète pas France Travail sur chaque carte', () => {
+    render(<OfferCard offer={anOffer()} />);
+
+    expect(screen.queryByText('France Travail')).not.toBeInTheDocument();
+  });
+});

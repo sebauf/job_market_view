@@ -1,4 +1,5 @@
 import { ContractCategoryValue, parseContractCategory } from 'src/shared/domain/contract-category';
+import { OfferSourceValue, parseOfferSource } from 'src/shared/domain/offer-source';
 import { RegionCode } from 'src/shared/domain/region-code';
 import { RomeNodeCode } from 'src/shared/domain/rome-node-code';
 import { InvalidOfferSearch } from './offers.errors';
@@ -45,6 +46,8 @@ export interface OfferSearchInput {
   contract?: unknown;
   salaryMin?: unknown;
   salaryMax?: unknown;
+  /** Source des offres (`france_travail`, `adzuna`, `choisir_le_service_public`) ; absente = toutes. */
+  source?: unknown;
   page?: unknown;
   pageSize?: unknown;
 }
@@ -66,6 +69,7 @@ export class OfferSearch {
     readonly regionCode: RegionCode | null,
     readonly contract: ContractCategoryValue | null,
     readonly salary: SalaryRange | null,
+    readonly source: OfferSourceValue | null,
     readonly page: number,
     readonly pageSize: number,
   ) {}
@@ -77,6 +81,7 @@ export class OfferSearch {
       isBlank(input.region) ? null : RegionCode.create(input.region),
       isBlank(input.contract) ? null : parseContractCategory(input.contract),
       parseSalaryRange(input.salaryMin, input.salaryMax),
+      isBlank(input.source) ? null : parseOfferSource(input.source),
       parseInteger(input.page, 1, 1, MAX_PAGE, 'page'),
       parseInteger(input.pageSize, DEFAULT_PAGE_SIZE, 1, MAX_PAGE_SIZE, 'pageSize'),
     );
@@ -100,6 +105,7 @@ export class OfferSearch {
       facet === 'region' ? null : this.regionCode,
       facet === 'contract' ? null : this.contract,
       salary,
+      facet === 'source' ? null : this.source,
       1,
       this.pageSize,
     );
@@ -114,12 +120,13 @@ export class OfferSearch {
       this.contract,
       this.salary?.min ?? null,
       this.salary?.max ?? null,
+      this.source,
     ]);
   }
 }
 
 /** Critères qui ont des comptes par choix dans les filtres de l'app. */
-export const OFFER_FACETS = ['rome', 'region', 'contract', 'salaryMin', 'salaryMax'] as const;
+export const OFFER_FACETS = ['rome', 'region', 'contract', 'source', 'salaryMin', 'salaryMax'] as const;
 export type OfferFacet = (typeof OFFER_FACETS)[number];
 
 function withoutSalaryBound(salary: SalaryRange, facet: OfferFacet): SalaryRange | null {

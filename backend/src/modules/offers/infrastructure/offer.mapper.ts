@@ -1,6 +1,7 @@
 import { contractCategoryLabel } from 'src/shared/domain/contract-category';
-import { OfferDetailView, OfferSummaryView } from '../application/ports/offer.read-model';
-import { franceTravailOfferUrl } from '../domain/offer-links';
+import { FRANCE_TRAVAIL, OFFER_SOURCES, isOfferSource, offerSourceOf } from 'src/shared/domain/offer-source';
+import { OfferDetailView, OfferSourceView, OfferSummaryView } from '../application/ports/offer.read-model';
+import { franceTravailOfferUrl, publicServiceOfferUrl } from '../domain/offer-links';
 import { OfferDocument } from './offer.document';
 
 /** Offre pas encore normalisée par le pipeline : sa catégorie n'est pas connue. */
@@ -16,6 +17,7 @@ export function toOfferSummary(doc: OfferDocument): OfferSummaryView {
   const category = normalized?.contract?.category ?? UNNORMALIZED_CATEGORY;
   return {
     id: doc._id,
+    source: sourceView(doc),
     title: text(payload.intitule) ?? 'Offre sans intitulé',
     company: text(payload.entreprise?.nom),
     companyVia: companyVia(doc),
@@ -47,15 +49,44 @@ export function toOfferDetail(doc: OfferDocument): OfferDetailView {
     sector: text(payload.secteurActiviteLibelle),
     workingTime: text(payload.dureeTravailLibelle),
     workStudy: normalized?.contract?.workStudy ?? payload.alternance === true,
+    // Une offre `duplicate` reste en ligne chez sa source : seule la liste l'écarte.
     status: doc.status === 'closed' ? 'closed' : 'open',
     updatedAt: text(payload.dateActualisation),
     firstSeenAt: doc.firstSeenAt.toISOString(),
     lastSeenAt: doc.lastSeenAt.toISOString(),
     closedAt: doc.closedAt ? doc.closedAt.toISOString() : null,
     salaryFlags: Array.isArray(normalized?.salary?.flags) ? [...normalized.salary.flags] : [],
-    franceTravailUrl: franceTravailOfferUrl(doc._id),
-    partnerUrl: httpsUrl(payload.origineOffre?.urlOrigine),
+    offerUrl: offerUrl(doc),
+    partnerUrl: offerSourceOf(doc.source) === FRANCE_TRAVAIL ? httpsUrl(payload.origineOffre?.urlOrigine) : null,
   };
+}
+
+function sourceView(doc: OfferDocument): OfferSourceView {
+  const code = offerSourceOf(doc.source);
+  return isOfferSource(code)
+    ? { code, name: OFFER_SOURCES[code].name, siteUrl: OFFER_SOURCES[code].siteUrl }
+    : { code, name: code, siteUrl: null };
+}
+
+/**
+ * Où lire l'offre et postuler, selon sa source : le site candidat de France
+ * Travail, l'annonce Adzuna (lien de suivi donné par son API, que ses
+ * conditions demandent de garder), la recherche par référence de Choisir le
+ * service public.
+ */
+function offerUrl(doc: OfferDocument): string | null {
+  switch (offerSourceOf(doc.source)) {
+    case FRANCE_TRAVAIL:
+      return franceTravailOfferUrl(doc._id);
+    case 'adzuna':
+      return httpsUrl(doc.payload.origineOffre?.urlOrigine);
+    case 'choisir_le_service_public': {
+      const reference = text(doc.payload.reference);
+      return reference === null ? null : publicServiceOfferUrl(reference);
+    }
+    default:
+      return null;
+  }
 }
 
 /**

@@ -405,6 +405,20 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        OfferSourceResponse: {
+            /**
+             * @example france_travail
+             * @enum {string}
+             */
+            code: "france_travail" | "adzuna" | "choisir_le_service_public";
+            /** @example France Travail */
+            name: string;
+            /**
+             * @description Page à citer en mention de la source
+             * @example https://francetravail.io/data/api/offres-emploi
+             */
+            siteUrl: string | null;
+        };
         OfferContractResponse: {
             /**
              * @description Catégorie normalisée : cdi, cdd, interim, seasonal, self_employed, other, unknown
@@ -424,8 +438,12 @@ export interface components {
             fullTimeAnnualMax: number | null;
         };
         OfferSummaryResponse: {
-            /** @example 201ABCD */
+            /**
+             * @description Identifiant ; préfixé par la source hors France Travail (`adzuna-…`, `csp-…`)
+             * @example 201ABCD
+             */
             id: string;
+            source: components["schemas"]["OfferSourceResponse"];
             title: string;
             /** @description Nom publié ; `null` si l’offre ne le donne pas */
             company: string | null;
@@ -457,7 +475,7 @@ export interface components {
         };
         FacetValueCountResponse: {
             /**
-             * @description Code métier, code de région ou catégorie de contrat
+             * @description Code métier, code de région, catégorie de contrat ou source
              * @example K2304
              */
             value: string;
@@ -489,6 +507,8 @@ export interface components {
             rome: components["schemas"]["FacetCountsResponse"];
             region: components["schemas"]["FacetCountsResponse"];
             contract: components["schemas"]["FacetCountsResponse"];
+            /** @description Par source des offres */
+            source: components["schemas"]["FacetCountsResponse"];
             /** @description Si `salaryMin` valait chaque palier */
             salaryMin: components["schemas"]["SalaryStepCountsResponse"];
             /** @description Si `salaryMax` valait chaque palier */
@@ -529,8 +549,12 @@ export interface components {
             model: string | null;
         };
         OfferDetailResponse: {
-            /** @example 201ABCD */
+            /**
+             * @description Identifiant ; préfixé par la source hors France Travail (`adzuna-…`, `csp-…`)
+             * @example 201ABCD
+             */
             id: string;
+            source: components["schemas"]["OfferSourceResponse"];
             title: string;
             /** @description Nom publié ; `null` si l’offre ne le donne pas */
             company: string | null;
@@ -572,8 +596,12 @@ export interface components {
              *     ]
              */
             salaryFlags: string[];
-            /** @example https://candidat.francetravail.fr/offres/recherche/detail/201ABCD */
-            franceTravailUrl: string;
+            /**
+             * @description Page de l’offre chez sa source, où postuler
+             * @example https://candidat.francetravail.fr/offres/recherche/detail/201ABCD
+             */
+            offerUrl: string | null;
+            /** @description Offre France Travail reprise d’un partenaire : site d’origine */
             partnerUrl: string | null;
         };
         SalaryResponse: {
@@ -1390,6 +1418,8 @@ export interface operations {
                 salaryMin?: string;
                 /** @description Borne haute du salaire, en euros brut annuel temps plein (0 à 300000). */
                 salaryMax?: string;
+                /** @description Site qui publie l’offre ; absent = toutes les sources */
+                source?: "france_travail" | "adzuna" | "choisir_le_service_public";
                 /** @description Page, de 1 à 200 */
                 page?: string;
                 /** @description Offres par page, au plus 50 */
@@ -1432,6 +1462,8 @@ export interface operations {
                 salaryMin?: string;
                 /** @description Borne haute du salaire, en euros brut annuel temps plein (0 à 300000). */
                 salaryMax?: string;
+                /** @description Site qui publie l’offre ; absent = toutes les sources */
+                source?: "france_travail" | "adzuna" | "choisir_le_service_public";
                 /** @description Page, de 1 à 200 */
                 page?: string;
                 /** @description Offres par page, au plus 50 */

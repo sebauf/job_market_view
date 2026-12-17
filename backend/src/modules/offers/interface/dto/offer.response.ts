@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { CONTRACT_CATEGORIES } from 'src/shared/domain/contract-category';
+import { OFFER_SOURCE_CODES } from 'src/shared/domain/offer-source';
 
 /**
  * Contrats de sortie du contexte Offers. Des classes uniquement pour que
@@ -28,9 +29,28 @@ export class OfferSalaryResponse {
   fullTimeAnnualMax!: number | null;
 }
 
+export class OfferSourceResponse {
+  @ApiProperty({ enum: OFFER_SOURCE_CODES, example: 'france_travail' })
+  code!: string;
+
+  @ApiProperty({ example: 'France Travail' })
+  name!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'https://francetravail.io/data/api/offres-emploi',
+    description: 'Page à citer en mention de la source',
+  })
+  siteUrl!: string | null;
+}
+
 export class OfferSummaryResponse {
-  @ApiProperty({ example: '201ABCD' })
+  @ApiProperty({ example: '201ABCD', description: 'Identifiant ; préfixé par la source hors France Travail (`adzuna-…`, `csp-…`)' })
   id!: string;
+
+  @ApiProperty({ type: OfferSourceResponse })
+  source!: OfferSourceResponse;
 
   @ApiProperty()
   title!: string;
@@ -122,15 +142,20 @@ export class OfferDetailResponse extends OfferSummaryResponse {
   @ApiProperty({ type: [String], example: ['assumed_full_time'] })
   salaryFlags!: string[];
 
-  @ApiProperty({ example: 'https://candidat.francetravail.fr/offres/recherche/detail/201ABCD' })
-  franceTravailUrl!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'https://candidat.francetravail.fr/offres/recherche/detail/201ABCD',
+    description: 'Page de l’offre chez sa source, où postuler',
+  })
+  offerUrl!: string | null;
 
-  @ApiProperty({ type: String, nullable: true })
+  @ApiProperty({ type: String, nullable: true, description: 'Offre France Travail reprise d’un partenaire : site d’origine' })
   partnerUrl!: string | null;
 }
 
 export class FacetValueCountResponse {
-  @ApiProperty({ example: 'K2304', description: 'Code métier, code de région ou catégorie de contrat' })
+  @ApiProperty({ example: 'K2304', description: 'Code métier, code de région, catégorie de contrat ou source' })
   value!: string;
 
   @ApiProperty({ example: 1234 })
@@ -173,6 +198,9 @@ export class OfferFacetsResponse {
 
   @ApiProperty({ type: FacetCountsResponse })
   contract!: FacetCountsResponse;
+
+  @ApiProperty({ type: FacetCountsResponse, description: 'Par source des offres' })
+  source!: FacetCountsResponse;
 
   @ApiProperty({ type: SalaryStepCountsResponse, description: 'Si `salaryMin` valait chaque palier' })
   salaryMin!: SalaryStepCountsResponse;

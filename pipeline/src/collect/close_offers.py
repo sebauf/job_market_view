@@ -16,6 +16,7 @@ from datetime import datetime
 from pymongo.database import Database
 
 from src.collect.store import CLOSED, OPEN
+from src.sources import FRANCE_TRAVAIL_ONLY
 
 # Voyage avec la fréquence du balayage (DAG quotidien) : 2 balayages = 2 jours.
 CLOSE_AFTER_MISSED_SCANS = 2
@@ -34,7 +35,9 @@ def close_missing_offers(db: Database, now: datetime) -> int:
     # Vue au plus tard avant le plus ancien de ces balayages = absente de tous.
     oldest_start = recent[-1]["startedAt"]
     result = db.offers.update_many(
-        {"status": OPEN, "lastSeenAt": {"$lt": oldest_start}},
+        # Les autres sources ne passent pas par ce balayage : elles se ferment
+        # à leur date d'expiration (collect/partner_store).
+        {"status": OPEN, "lastSeenAt": {"$lt": oldest_start}, **FRANCE_TRAVAIL_ONLY},
         {"$set": {"status": CLOSED, "closedAt": now}},
     )
     return result.modified_count

@@ -14,7 +14,7 @@ import { formatCount } from './format';
 export type OfferFacets = components['schemas']['OfferFacetsResponse'];
 
 /** Critère d'un élément qui affiche un compte (`data-facet`). */
-export type FacetKind = 'total' | 'rome' | 'region' | 'contract' | 'salaryMin' | 'salaryMax';
+export type FacetKind = 'total' | 'rome' | 'region' | 'contract' | 'source' | 'salaryMin' | 'salaryMax';
 
 /**
  * Offres que donnerait la valeur `value` du critère `kind`. Valeur vide = le
@@ -32,6 +32,7 @@ export function facetCount(facets: OfferFacets, kind: FacetKind, value: string):
         : facets.rome.values.reduce((sum, row) => (row.value.startsWith(value) ? sum + row.count : sum), 0);
     case 'region':
     case 'contract':
+    case 'source':
       return value === '' ? facets[kind].all : (facets[kind].values.find((row) => row.value === value)?.count ?? 0);
     case 'salaryMin':
     case 'salaryMax':

@@ -16,6 +16,9 @@ cp .env.example .env                 # MONGODB_URI, FT_CLIENT_ID, FT_CLIENT_SECR
 .venv/bin/python -m src.collect.rome_referential  # référentiel ROME -> rome_referential (API ROME 4.0)
 .venv/bin/python -m src.collect.rome_job_sheets   # fiches métiers ROME -> rome_job_sheets (même API)
 .venv/bin/python -m src.collect.ft_market_stats   # offres et demandeurs par métier × département -> ft_market_quarterly
+.venv/bin/python -m src.collect.adzuna_offers     # nouvelles annonces Adzuna -> offers (rien sans ADZUNA_APP_ID/KEY)
+.venv/bin/python -m src.collect.public_service_offers  # offres en ligne de Choisir le service public -> offers
+.venv/bin/python -m src.refine.deduplicate        # fermeture à expiration et dédoublonnage des autres sources
 .venv/bin/python -m pytest                      # tests : ni réseau ni base
 ```
 
@@ -246,6 +249,84 @@ de période dans le journal. Le journal donne aussi le champ où le taux a été
 trouvé (`valeurPrincipaleTaux` ou `valeurSecondairePourcentage`), à vérifier
 au premier passage avec l'échelle (pourcentage 0–100 supposé).
 
+## Autres sources d'offres : Adzuna, Choisir le service public
+
+France Travail reste la source de référence ; deux sources complètent la
+liste d'offres de l'app. Toutes écrivent dans `offers`, **au format des
+offres France Travail** (traduction dans `src/adzuna/translate.py` et
+`src/public_service/translate.py`), avec un champ `source`
+(`france_travail`, `adzuna`, `choisir_le_service_public`, cf.
+`src/sources.py`). La normalisation, la recherche et l'écran d'une offre les
+traitent donc sans cas particulier ; la version d'origine reste dans
+`offers_raw` (14 jours).
+
+| Source | Accès | Tâche | Ce qui est lu |
+|---|---|---|---|
+| Adzuna | API gratuite avec clé (`ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, [inscription](https://developer.adzuna.com/signup)) ; usage personnel, mention « Adzuna » liée à son site sur chaque annonce | `adzuna_offers` | annonces des 2 derniers jours, les plus récentes d'abord, jusqu'à retrouver celles de la veille ou 200 appels (10 000 annonces) |
+| Choisir le service public | [jeu de données data.gouv.fr](https://www.data.gouv.fr/datasets/les-offres-diffusees-sur-choisir-le-service-public) (DGAFP, Licence Ouverte 2.0), CSV hebdomadaire | `public_service_offers` | offres encore en ligne du dernier fichier (~31 000 au 22 novembre 2026), une fois par fichier |
+
+APEC, Indeed, LinkedIn, Welcome to the Jungle : écartés, faute d'accès
+ouvert (pas d'API publique, collecte automatique interdite par leurs
+conditions).
+
+### Ce qui change par rapport à France Travail
+
+- **Statistiques : France Travail seul.** `market_stats`, `job_profiles`,
+  `hiring_companies`, la fermeture par balayage et les agrégats du backend
+  filtrent `source` (`FRANCE_TRAVAIL_ONLY` ; une offre sans `source`, écrite
+  avant ce changement, compte comme France Travail). Adzuna n'est lu qu'en
+  partie (quota) et le fichier public une fois par semaine : les mêler aux
+  séries les ferait bouger au gré des quotas, et une offre reprise par
+  plusieurs sites y compterait plusieurs fois.
+- **Pas de code ROME** : Adzuna classe en une trentaine de catégories,
+  Choisir le service public selon le répertoire des métiers de la fonction
+  publique (gardé en `appellationlibelle`, lu par la recherche texte). Ces
+  offres n'apparaissent pas dans le filtre par métier.
+- **Fermeture à expiration** (`expiresAt`), faute de relire ces sources en
+  entier : fin de publication annoncée + 1 jour (Choisir le service public,
+  bornée à 6 mois), date de création + 30 jours (Adzuna, hypothèse à
+  confronter aux durées de vie mesurées sur France Travail). Une offre dont
+  la fin de publication est repoussée est rouverte.
+- **Salaire** : Adzuna seulement, quand il est publié (une estimation
+  d'Adzuna, `salary_is_predicted`, n'est pas reprise), lu comme un libellé
+  « Annuel de … Euros » brut. Le fichier public n'en donne pas.
+
+### Dédoublonnage (`src/refine/deduplicate.py`, tâche `deduplicate`)
+
+La normalisation (version 4) écrit `normalized.dedupKey` =
+`intitulé replié sans « H/F »|clé de l'employeur|département`
+(`src/refine/dedup_key.py`), `None` s'il manque l'employeur ou le
+département : dans le doute, aucun rapprochement. Chaque nuit, après la
+normalisation, les offres visibles de même clé sont réunies :
+
+- France Travail l'emporte : les offres des autres sources de même clé
+  passent en `status: "duplicate"` (hors de la liste, toujours lisibles par
+  leur adresse) ; une offre France Travail n'est jamais marquée ;
+- entre autres sources seulement, la première vue reste ouverte ;
+- le calcul est refait en entier : une offre redevient `open` quand celle qui
+  la doublait se ferme.
+
+Limites : une offre anonyme chez France Travail et nommée ailleurs n'est
+pas rapprochée ; 85 % des offres de Choisir le service public n'ont pas
+d'employeur nommé (seulement l'organisme de rattachement, « Communes ») et
+ne sont donc jamais rapprochées.
+
+La normalisation v4 n'ajoute que `dedupKey` : aucune règle de salaire, de
+lieu ni de contrat ne change, les séries ne présentent pas de marche.
+
+### Suivi
+
+`ingestion_runs`, `kind` = `adzuna_offers` (pages, annonces lues, nouvelles,
+illisibles, disponibles, `caughtUp` : la collecte de la veille est
+rattrapée), `public_service_offers` (`fileDate`, `openOffers`) et
+`deduplicate` (`closed`, `reopened`, `duplicates`, `marked`, `restored`).
+`caughtUp: false` plusieurs nuits de suite : le quota de 200 appels ne
+suffit plus à suivre Adzuna (`MAX_CALLS_PER_RUN`).
+
+**Non vérifié contre l'API réelle d'Adzuna** (pas de clé au moment de
+l'écriture) : forme de `location.area` pour la France (supposée pays,
+région, département, commune) et quota réel du compte.
+
 ## Stockage : compression zstd et rétention du brut
 
 `offers` et `offers_raw` sont compressées en **zstd** au lieu de snappy, le
@@ -398,7 +479,8 @@ taux de remplissage réel est à lire dans le journal de la première nuit.
   Le scheduler redémarre et charge la nouvelle version ; remettre l'ancien
   digest revient en arrière (DAG et pipeline ensemble).
 - Pool Airflow `job_market` (2 créneaux : la normalisation, puis les
-  statistiques, tournent en parallèle de la purge) : créée au démarrage du scheduler d'item_scrapper.
+  statistiques, tournent en parallèle de la purge ; le balayage et les deux
+  autres sources se partagent les créneaux, la troisième tâche attend) : créée au démarrage du scheduler d'item_scrapper.
   Sans elle, les tâches resteraient « scheduled » indéfiniment.
 - Secret `job-market-secrets` dans le namespace `price-tracker` :
   écrit et appliqué par `k8s/install.sh` (à défaut : `k8s/base/secrets.env.example`

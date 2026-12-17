@@ -11,6 +11,7 @@ import { OfferSearch } from '../domain/offer-search';
 export function anOfferSummary(overrides: Partial<OfferSummaryView> = {}): OfferSummaryView {
   return {
     id: '201ABCD',
+    source: { code: 'france_travail', name: 'France Travail', siteUrl: 'https://francetravail.io/data/api/offres-emploi' },
     title: 'Agent de tri de colis (H/F)',
     company: 'Colis Express',
     companyVia: null,
@@ -40,7 +41,7 @@ export function anOfferDetail(overrides: Partial<OfferDetailView> = {}): OfferDe
     lastSeenAt: '2026-12-09T02:00:00.000Z',
     closedAt: null,
     salaryFlags: [],
-    franceTravailUrl: 'https://candidat.francetravail.fr/offres/recherche/detail/201ABCD',
+    offerUrl: 'https://candidat.francetravail.fr/offres/recherche/detail/201ABCD',
     partnerUrl: null,
     ...overrides,
   };
@@ -66,7 +67,7 @@ export class FakeOfferReadModel extends OfferReadModel {
     this.lastSearch = search;
     const empty = { all: 0, values: [] };
     const steps = { all: 0, steps: salarySteps.map((step) => ({ step, count: 0 })) };
-    return { total: this.page.total, rome: empty, region: empty, contract: empty, salaryMin: steps, salaryMax: steps };
+    return { total: this.page.total, rome: empty, region: empty, contract: empty, source: empty, salaryMin: steps, salaryMax: steps };
   }
 
   async findById(id: OfferId): Promise<OfferDetailView | null> {

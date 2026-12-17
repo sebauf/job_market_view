@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString } from 'class-validator';
 import { CONTRACT_CATEGORIES } from 'src/shared/domain/contract-category';
+import { OFFER_SOURCE_CODES } from 'src/shared/domain/offer-source';
 import {
   DEFAULT_PAGE_SIZE,
   MAX_PAGE,
@@ -61,6 +62,11 @@ export class OfferSearchQueryDto implements OfferSearchInput {
   @IsOptional()
   @IsString()
   salaryMax?: string;
+
+  @ApiPropertyOptional({ enum: OFFER_SOURCE_CODES, description: 'Site qui publie l’offre ; absent = toutes les sources' })
+  @IsOptional()
+  @IsString()
+  source?: string;
 
   @ApiPropertyOptional({ description: `Page, de 1 à ${MAX_PAGE}`, default: '1' })
   @IsOptional()

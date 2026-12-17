@@ -47,6 +47,7 @@ from src.refine.requirements import (
     KINDS,
     offer_requirements,
 )
+from src.sources import FRANCE_TRAVAIL_ONLY
 
 log = logging.getLogger(__name__)
 
@@ -156,7 +157,7 @@ def compute_job_profiles(db: Database, now: datetime) -> dict:
     run_id = f"{JOB_PROFILES}-{now:%Y%m%dT%H%M%S}-{uuid.uuid4().hex[:6]}"
     db.ingestion_runs.insert_one({"_id": run_id, "kind": JOB_PROFILES, "startedAt": now, "date": date})
 
-    cursor = db.offers.find({"status": OPEN}, PROJECTION, batch_size=BATCH_SIZE)
+    cursor = db.offers.find({"status": OPEN, **FRANCE_TRAVAIL_ONLY}, PROJECTION, batch_size=BATCH_SIZE)
     rows = compute_profiles(cursor)
     common = {"date": date, "asOf": as_of, "computedAt": now, "scanId": scan["_id"]}
     documents = [{"_id": f"{date}|{row['romeCode']}", **common, **row} for row in rows]

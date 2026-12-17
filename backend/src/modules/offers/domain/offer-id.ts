@@ -1,12 +1,15 @@
 import { InvalidOfferId } from './offers.errors';
 
 /**
- * Objet-valeur : identifiant d'une offre chez France Travail (`id` de l'API,
- * par exemple `201BXYZ`), clé `_id` de la collection `offers`. Alphanumérique :
- * toute autre forme est refusée avant d'atteindre la base.
+ * Objet-valeur : identifiant d'une offre, clé `_id` de la collection `offers` :
+ * `id` de l'API France Travail (`201BXYZ`), ou identifiant d'une autre source
+ * préfixé par elle (`adzuna-4950123456`, `csp-29a2311a369238c3`, cf.
+ * pipeline/src/adzuna/translate.py et public_service/translate.py).
+ * Alphanumérique et tirets : toute autre forme est refusée avant d'atteindre
+ * la base.
  */
 export class OfferId {
-  private static readonly PATTERN = /^[A-Za-z0-9]{1,20}$/;
+  private static readonly PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,39})$/;
 
   private constructor(readonly value: string) {}
 
